@@ -131,7 +131,16 @@ export function strokeLine(ctx, pts, col, width, dash) {
   ctx.restore();
 }
 
-export function draw(canvas, ctx, myChess, myBox, strictMatchmaking, currentOppIdx, showEarlyStoppageZone) {
+// Canvas position of any profile (centre of where its cell would be).
+export function levelToPx(c, b) {
+  return {
+    x: MARGIN.left + ((c - CHESS_MIN) / CHESS_STEP) * CELL + CELL / 2,
+    y: MARGIN.top + (NY - 1 - (b - BOX_MIN) / BOX_STEP) * CELL + CELL / 2
+  };
+}
+
+// markers: known fighters to show on the map, [{ chess, box, label }].
+export function draw(canvas, ctx, myChess, myBox, strictMatchmaking, currentOppIdx, showEarlyStoppageZone, markers = []) {
   const t = i18n[currentLang];
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -189,6 +198,33 @@ export function draw(canvas, ctx, myChess, myBox, strictMatchmaking, currentOppI
   strokeLine(ctx, getIsoline(0.75, myChess, myBox), 'rgba(255,255,255,0.48)', 1.6, [4, 2]);
   strokeLine(ctx, getIsoline(0.90, myChess, myBox), 'rgba(255,255,255,0.34)', 1.1, [2, 2]);
   strokeLine(ctx, getIsoline(0.50, myChess, myBox), 'rgba(245,200,66,0.98)', 3.5);
+
+  if (markers.length) {
+    ctx.save();
+    const labels = markers.length <= 20;
+    ctx.font = 'bold 11px system-ui';
+    ctx.textBaseline = 'middle';
+    for (const m of markers) {
+      const { x, y } = levelToPx(m.chess, m.box);
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#1b2a44';
+      ctx.stroke();
+      if (labels) {
+        ctx.textAlign = x > MARGIN.left + NX * CELL - 70 ? 'right' : 'left';
+        const tx = ctx.textAlign === 'right' ? x - 8 : x + 8;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(10,10,15,0.85)';
+        ctx.strokeText(m.label, tx, y);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(m.label, tx, y);
+      }
+    }
+    ctx.restore();
+  }
 
   if (currentOppIdx) {
     const { x: ox, y: oy } = cell2px(currentOppIdx.i, currentOppIdx.j);
