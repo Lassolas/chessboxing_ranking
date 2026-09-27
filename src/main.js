@@ -1,7 +1,7 @@
 import './style.css';
 import { i18n, currentLang, setLangState } from './i18n.js';
 import { eloOf, levelOfElo, pWin, getMatchupProbs, getWinBreakdown, getActiveConfig, setActiveConfig, getSide, setSide, whiteEdgeAt, kChessFactor, kGapFactor, kBoxFactor, kBoxGapFactor, CHESS_MIN, CHESS_MAX, CHESS_STEP, BOX_MIN, BOX_MAX, BOX_STEP } from './model.js';
-import { chessLevels, boxLevels, starsOf, starsAt, rankAt, draw, color, px2cell, CELL, MARGIN, NX, NY, invalidateGrid } from './grid.js';
+import { chessLevels, boxLevels, starsOf, starsAt, rankAt, draw, levelToPx, color, px2cell, CELL, MARGIN, NX, NY, invalidateGrid } from './grid.js';
 import {
   chessCategory, boxCategory, chessLabel, boxLabel,
   buildStarSvg, setStars, setupSlider, pulse, miniStarsHTML, tooltipLineHTML, escapeHtml
@@ -291,10 +291,42 @@ const ctx = canvas.getContext('2d');
 const tooltip = $('tooltip');
 const mapDetails = $('d-map');
 
+// Known fighters shown on the map: none, all, or one weight category.
+function mapMarkers() {
+  const v = $('map-fighters').value;
+  if (!v) return [];
+  return FIGHTERS.map((f, idx) => ({ ...f, idx, label: f.name.split(' ')[0] }))
+    .filter(f => v === '*' || f.weight === v);
+}
+
 function drawMap() {
   if (!mapDetails.open) return;
-  draw(canvas, ctx, myChess, myBox, strictMatchmaking, idxOf(oppChess, oppBox), showEarlyStoppageZone);
+  draw(canvas, ctx, myChess, myBox, strictMatchmaking, idxOf(oppChess, oppBox), showEarlyStoppageZone, mapMarkers());
 }
+
+// The known fighter under the pointer, if any (within 9 canvas pixels).
+function markerAt(canvasX, canvasY) {
+  let best = null, bd = 9;
+  for (const m of mapMarkers()) {
+    const { x, y } = levelToPx(m.chess, m.box);
+    const d = Math.hypot(x - canvasX, y - canvasY);
+    if (d < bd) { bd = d; best = m; }
+  }
+  return best;
+}
+
+function showFighterTooltip(m, cssX, cssY) {
+  const tt = t();
+  const p = pWin(myChess, myBox, m.chess, m.box);
+  tooltip.style.display = 'block';
+  tooltip.innerHTML = `<b>${escapeHtml(m.name)}</b>${m.weight ? ' · ' + escapeHtml(m.weight) : ''}<br>` +
+    tooltipLineHTML('assets/icon-chess.png', `<b>${escapeHtml(chessCategory(m.chess).short)}</b>`, `<span class="tt-elo">ELO ${eloOf(m.chess)}</span>`) + `<br>` +
+    tooltipLineHTML('assets/icon-boxing.png', `<b>${escapeHtml(boxCategory(m.box))}</b>`, `<span class="tt-elo">${tt.lvl} ${m.box.toFixed(1)}</span>`) + `<br>` +
+    `<b>${pct(p)}</b><span class="tt-stars">${miniStarsHTML(starsAt(m.chess, m.box))}</span>`;
+  placeTooltip(cssX, cssY);
+}
+
+$('map-fighters').addEventListener('change', drawMap);
 mapDetails.addEventListener('toggle', drawMap);
 
 (function () {
@@ -317,7 +349,10 @@ function showTooltip(idx, cssX, cssY) {
     tooltipLineHTML('assets/icon-boxing.png', `<b>${escapeHtml(boxCategory(ob))}</b>`, `<span class="tt-elo">${tt.lvl} ${ob.toFixed(1)}</span>`) + `<br>` +
     `<b>${pct(p)}</b>` +
     `<span class="tt-stars">${miniStarsHTML(starsOf(idx.i, idx.j))}</span>`;
+  placeTooltip(cssX, cssY);
+}
 
+function placeTooltip(cssX, cssY) {
   const ttW = tooltip.offsetWidth || 150;
   const ttH = tooltip.offsetHeight || 80;
   const r = canvas.getBoundingClientRect();
@@ -336,21 +371,32 @@ function eventCoords(e) {
 }
 
 let pdTime = 0, pdX = 0, pdY = 0, dragging = false;
+function hover(e) {
+  const { cssX, cssY, canvasX, canvasY } = eventCoords(e);
+  const m = markerAt(canvasX, canvasY);
+  if (m) showFighterTooltip(m, cssX, cssY);
+  else showTooltip(px2cell(canvasX, canvasY), cssX, cssY);
+}
 canvas.addEventListener('pointerdown', e => {
   pdTime = Date.now(); pdX = e.clientX; pdY = e.clientY; dragging = false;
-  const { cssX, cssY, canvasX, canvasY } = eventCoords(e);
-  showTooltip(px2cell(canvasX, canvasY), cssX, cssY);
+  hover(e);
 });
 canvas.addEventListener('pointermove', e => {
   if (Math.hypot(e.clientX - pdX, e.clientY - pdY) > 6) dragging = true;
-  const { cssX, cssY, canvasX, canvasY } = eventCoords(e);
-  showTooltip(px2cell(canvasX, canvasY), cssX, cssY);
+  hover(e);
 });
 canvas.addEventListener('pointerup', e => {
   const { canvasX, canvasY } = eventCoords(e);
-  const idx = px2cell(canvasX, canvasY);
   tooltip.style.display = 'none';
-  if (!dragging && Date.now() - pdTime < 400 && idx) setOpponent(chessLevels[idx.i], boxLevels[idx.j]);
+  if (dragging || Date.now() - pdTime >= 400) return;
+  const m = markerAt(canvasX, canvasY);
+  if (m) {
+    setOpponent(m.chess, m.box, true);
+    selectPicked(m.idx);
+    return;
+  }
+  const idx = px2cell(canvasX, canvasY);
+  if (idx) setOpponent(chessLevels[idx.i], boxLevels[idx.j]);
 });
 canvas.addEventListener('pointerleave', () => { tooltip.style.display = 'none'; });
 canvas.addEventListener('pointercancel', () => { tooltip.style.display = 'none'; });
@@ -407,6 +453,14 @@ function renderFighters() {
   wf.value = weight;
   const shown = f => !weight || f.weight === weight;
 
+  // "Fighters on the map" choice: none, all, or one weight category.
+  const mf = $('map-fighters');
+  const onMap = mf.value;
+  $('map-fighters-wrap').hidden = false;
+  mf.innerHTML = `<option value="">${escapeHtml(tt.map_none)}</option><option value="*">${escapeHtml(tt.map_all)}</option>` +
+    WEIGHTS.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('');
+  mf.value = onMap;
+
   const list = FIGHTERS.map((f, idx) => ({ ...f, idx, stars: starsAt(f.chess, f.box), p: pWin(myChess, myBox, f.chess, f.box) }))
     .filter(shown);
   const rows = [...list, { name: tt.you, chess: myChess, box: myBox, stars: starsAt(myChess, myBox), me: true }]
@@ -432,6 +486,17 @@ function renderFighters() {
 }
 
 $('weight-filter').addEventListener('change', renderFighters);
+
+// Selects a known fighter in the picker, even if the weight filter hides them.
+function selectPicked(idx) {
+  const pick = $('fighter-pick');
+  pick.value = String(idx);
+  if (pick.value !== String(idx)) {
+    const f = FIGHTERS[idx];
+    pick.insertAdjacentHTML('beforeend', `<option value="${idx}">${escapeHtml(f.name)}</option>`);
+    pick.value = String(idx);
+  }
+}
 
 $('fighter-rows').addEventListener('click', e => {
   const row = e.target.closest('button.fighter-row');
