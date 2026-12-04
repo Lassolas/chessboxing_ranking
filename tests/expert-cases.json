@@ -1,5 +1,5 @@
 {
-  "description": "Matchups originally judged by an experienced chessboxer (Val) before looking at the model, 2026-09-27, then updated for the Istanbul 2026 recalibration (modele_final_istanbul.md, boxing ×2 / chess under stress). Colours not drawn. Boxing levels: 0 Never boxed, 1 Gym boxer, 2 Regular sparrer, 3 Amateur fighter, 4 Experienced amateur, 5 Elite / Pro.",
+  "description": "Matchups originally judged by an experienced chessboxer (Val) before looking at the model, 2026-09-27, then updated for the Istanbul 2026 recalibration (docs/istanbul-2026/modele_final_istanbul.md, boxing ×2 / chess under stress). Colours not drawn. Boxing levels: 0 Never boxed, 1 Gym boxer, 2 Regular sparrer, 3 Amateur fighter, 4 Experienced amateur, 5 Elite / Pro.",
   "legend": {
     "favourite": "A | B | even | even-B. 'clear' = lopsided, 'slight' = tough matchup, only just favourite.",
     "ending": "chess = the fight usually ends at the board, boxing = usually by stoppage, long = balanced / goes deep or to the decision",
