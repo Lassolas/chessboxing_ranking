@@ -1,4 +1,4 @@
-import { pWin, pWinNeutral, CHESS_MIN, CHESS_MAX, CHESS_STEP, BOX_MIN, BOX_MAX, BOX_STEP, eloOf, getActiveConfig, getWinBreakdown, MATCHMAKING_CONSTRAINTS } from './model.js';
+import { POPULATION, pWin, pWinNeutral, CHESS_MIN, CHESS_MAX, CHESS_STEP, BOX_MIN, BOX_MAX, BOX_STEP, eloOf, getActiveConfig, getWinBreakdown, MATCHMAKING_CONSTRAINTS } from './model.js';
 import { getChessNamed, getBoxingNamed, i18n, currentLang } from './i18n.js';
 
 export function buildLevels(min, max, step) {
@@ -14,11 +14,11 @@ export const NY = boxLevels.length;
 export const CELL = 16;
 export const MARGIN = { top: 50, right: 34, bottom: 94, left: 178 };
 
-// Estimated full chessboxing population (clipped to the 800–2400 × 0–5 grid).
-// Tuned so ranked Worlds medalists land cleanly across the upper stars (Bronze
-// ~3.5–3.7 ★, Silver ~4.2 ★, Gold median ~4.5 ★, top champions ~4.7 ★) while
-// leaving headroom below 5.0 ★ and keeping club players (1500 / 2.0) around 1.7 ★.
-export const POP_MODEL = { eloMean: 1500, eloSd: 500, boxMean: 2.6, boxSd: 1.55, rho: -0.15 };
+// Estimated full chessboxing population (clipped to the 800–2400 × 0–5 grid),
+// from model/weights.json ("population"). Tuned so ranked Worlds medalists land
+// cleanly across the upper stars (Bronze ~3.5–3.7 ★, Silver ~4.2 ★, Gold median
+// ~4.5 ★, top champions ~4.7 ★) while keeping club players (1500 / 2.0) ~1.7 ★.
+export const POP_MODEL = POPULATION;
 
 const POP_WEIGHTS = (() => {
   const N = NX * NY;

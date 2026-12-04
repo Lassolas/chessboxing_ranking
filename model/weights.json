@@ -1,0 +1,70 @@
+{
+  "version": "2026.12-istanbul",
+  "date": "2026-12-04",
+  "summary": "Recalibrage sur les Championnats du monde WCBO d'Istanbul 2026 (boxe x2, boxPace 4->8, échecs sous stress).",
+  "calibration": "model/calibrations/2026-12-istanbul.md",
+  "scales": {
+    "chess": { "min": 0, "max": 7, "step": 0.2, "eloMin": 800, "eloMax": 2400 },
+    "box": { "min": 0, "max": 5, "step": 0.2 }
+  },
+  "level": { "chessLength": 0.2, "chessGap": 0.5, "boxStoppage": 0.4, "boxPace": 8, "boxGap": 0.9, "noviceGap": 1.5, "whiteEdge": 0.1 },
+  "population": { "eloMean": 1500, "eloSd": 500, "boxMean": 2.6, "boxSd": 1.55, "rho": -0.15 },
+  "formats": {
+    "5": {
+      "minExpectedRounds": 3,
+      "rounds": [
+        ["chess", 0.159, 91],
+        ["box", 2.1378, 8.077],
+        ["chess", 0.63, 3],
+        ["box", 2.339, 15.236],
+        ["chess", 0.98, 0.072],
+        ["box", 5.08, 0]
+      ]
+    },
+    "7": {
+      "minExpectedRounds": 4,
+      "rounds": [
+        ["chess", 0.12, 80.207],
+        ["box", 2.1378, 8.077],
+        ["chess", 0.399, 24],
+        ["box", 2.339, 15.236],
+        ["chess", 0.567, 3.852],
+        ["box", 2.7468, 15],
+        ["chess", 0.819, 0.25676],
+        ["box", 3.4, 0]
+      ]
+    },
+    "9": {
+      "minExpectedRounds": 5,
+      "rounds": [
+        ["chess", 0.075, 320],
+        ["box", 2.1378, 8.077],
+        ["chess", 0.252, 32],
+        ["box", 2.339, 15.236],
+        ["chess", 0.357, 5.12],
+        ["box", 2.7468, 15],
+        ["chess", 0.511, 1.024],
+        ["box", 3.2, 45],
+        ["chess", 0.728, 0.208],
+        ["box", 3.8, 0]
+      ]
+    },
+    "11": {
+      "minExpectedRounds": 6,
+      "rounds": [
+        ["chess", 0.06, 1280],
+        ["box", 2.1378, 8.077],
+        ["chess", 0.203, 102.4],
+        ["box", 2.339, 15.236],
+        ["chess", 0.35, 20.64],
+        ["box", 2.7468, 15],
+        ["chess", 0.406, 4],
+        ["box", 3.2, 45],
+        ["chess", 0.581, 0.8],
+        ["box", 3.8, 55],
+        ["chess", 0.833, 0.2],
+        ["box", 4.4, 0]
+      ]
+    }
+  }
+}

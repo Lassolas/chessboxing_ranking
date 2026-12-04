@@ -4,7 +4,9 @@ This document describes the model behind the Chessboxing Rating app: how a fight
 is simulated round by round, how the star rating is built, which assumptions the
 model makes, where it is known to be wrong, and what could improve it.
 
-Code references point to `src/model.js` (the fight model), `src/grid.js` (star
+All weights (round values, level adjustments, star population) live in
+`model/weights.json`, the single versioned source of truth (process:
+`model/README.md`). Code references point to `src/model.js` (the fight model), `src/grid.js` (star
 rating and chances map) and `src/main.js` (what the page shows).
 
 All example numbers below were produced by the current code with its default
@@ -107,8 +109,8 @@ Code: `matchupProbsForSide()` and `getWinBreakdown()` in `src/model.js`.
 
 ## 3. Round values per format
 
-`a` and `k` for every round of every format live in `ROUND_CONFIGS` in
-`src/model.js`.
+`a` and `k` for every round of every format live in `formats` in
+`model/weights.json` (exposed as `ROUND_CONFIGS` by `src/model.js`).
 
 ### 3.1 Where they come from
 
@@ -123,7 +125,7 @@ The round parameters were built in two stages:
 2. **Istanbul 2026 recalibration (current model):** recalibrated on 82 real senior
    fights from the WCBO World Championships in Istanbul (Nov 2026), including 45
    fights where both fighters were rated (27 used for tuning + 18 out-of-sample
-   validation fights, Brier 0.108 vs 0.116 before). See `docs/istanbul-2026/modele_final_istanbul.md`
+   validation fights, Brier 0.108 vs 0.116 before). See `model/calibrations/2026-12-istanbul.md`
    for the full derivation and validation:
    - **Boxing rounds (including decision):** `a × 2` (and `LEVEL.boxPace` doubled
      from 4 to 8 to keep stoppage rates realistic).
@@ -168,61 +170,11 @@ over 11.
 The base values describe a club-level fight; section 4 adjusts `k` (and adds the
 white edge) for other levels.
 
-#### 5 rounds (early-stoppage threshold: 3 expected rounds)
-
-| Round | Type | a | k |
-|---|---|---|---|
-| R1 | chess | 0.159 | 91 |
-| R2 | boxing | 2.1378 | 8.077 |
-| R3 | chess | 0.63 | 3 |
-| R4 | boxing | 2.339 | 15.236 |
-| R5 | chess | 0.98 | 0.072 |
-| Decision | boxing | 5.08 | 0 |
-
-#### 7 rounds (threshold: 4)
-
-| Round | Type | a | k |
-|---|---|---|---|
-| R1 | chess | 0.12 | 80.207 |
-| R2 | boxing | 2.1378 | 8.077 |
-| R3 | chess | 0.399 | 24 |
-| R4 | boxing | 2.339 | 15.236 |
-| R5 | chess | 0.567 | 3.852 |
-| R6 | boxing | 2.7468 | 15 |
-| R7 | chess | 0.819 | 0.25676 |
-| Decision | boxing | 3.4 | 0 |
-
-#### 9 rounds (threshold: 5, extrapolated from 7R rule)
-
-| Round | Type | a | k |
-|---|---|---|---|
-| R1 | chess | 0.075 | 320 |
-| R2 | boxing | 2.1378 | 8.077 |
-| R3 | chess | 0.252 | 32 |
-| R4 | boxing | 2.339 | 15.236 |
-| R5 | chess | 0.357 | 5.12 |
-| R6 | boxing | 2.7468 | 15 |
-| R7 | chess | 0.511 | 1.024 |
-| R8 | boxing | 3.2 | 45 |
-| R9 | chess | 0.728 | 0.208 |
-| Decision | boxing | 3.8 | 0 |
-
-#### 11 rounds (threshold: 6, extrapolated from 7R rule)
-
-| Round | Type | a | k |
-|---|---|---|---|
-| R1 | chess | 0.06 | 1280 |
-| R2 | boxing | 2.1378 | 8.077 |
-| R3 | chess | 0.203 | 102.4 |
-| R4 | boxing | 2.339 | 15.236 |
-| R5 | chess | 0.35 | 20.64 |
-| R6 | boxing | 2.7468 | 15 |
-| R7 | chess | 0.406 | 4 |
-| R8 | boxing | 3.2 | 45 |
-| R9 | chess | 0.581 | 0.8 |
-| R10 | boxing | 3.8 | 55 |
-| R11 | chess | 0.833 | 0.2 |
-| Decision | boxing | 4.4 | 0 |
+The official values are in `model/weights.json` (`formats`: one
+`[type, a, k]` per round, the last one being the boxing decision, plus the
+early-stoppage threshold `minExpectedRounds`). They are not copied here so this
+page can never disagree with the site. Their history is in
+`model/CHANGELOG.md`, and their score on real fights in `validation/report.md`.
 
 ---
 
@@ -232,7 +184,7 @@ The fitted values describe a club-level fight (about 1486 ELO, Amateur boxers).
 Real fights behave differently at other levels and gaps, so these adjustments use
 the two fighters' **average** chess level `m` (0–7), their chess gap `Δc`, their
 **average** boxing level `n` (0–5) and their boxing gap `Δb`.
-The values are fixed in `LEVEL` in `src/model.js`.
+The values are `level` in `model/weights.json` (`LEVEL` in `src/model.js`).
 
 ```
 chess rounds:   k × e^(0.2 × (m − 3))     longer games between strong players
@@ -362,7 +314,7 @@ Instead the stars follow a **population-weighted** domination ranking:
 1. Build the grid of all profiles: 36 chess steps (every 0.2 level ≈ 46 ELO) ×
    26 boxing steps (every 0.2) = 936 profiles.
 2. Weight each grid profile by the estimated full chessboxing population density
-   (`POP_MODEL` in `src/grid.js`): bivariate normal with **Elo ~ N(1500, 500)**,
+   (`population` in `model/weights.json`, `POP_MODEL` in `src/grid.js`): bivariate normal with **Elo ~ N(1500, 500)**,
    **Boxing ~ N(2.6, 1.55)**, and **ρ = −0.15**, clipped to the grid and
    normalized to 1. This places club players (1500 / 2.0) around 1.7 ★, Worlds
    Bronze medalists around 3.5–3.7 ★, Silver around 4.2 ★, and Gold median
@@ -495,7 +447,7 @@ checks all of these rules.
    recalibrated on Istanbul 2026; the remaining adjustments are expert estimates).
 8. **Base table + Istanbul recalibration:** the 7-round base shape comes from a
    table of per-round probabilities, then recalibrated on 82 senior fights (45
-   rated) from WCBO Worlds Istanbul 2026 (`docs/istanbul-2026/modele_final_istanbul.md`).
+   rated) from WCBO Worlds Istanbul 2026 (`model/calibrations/2026-12-istanbul.md`).
 
 ---
 
@@ -507,7 +459,7 @@ favourite, and how the fight usually ends. The initial boxing pace and gap rule
 (section 4) were tuned on it.
 
 After recalibrating the model on the WCBO World Championships in Istanbul 2026
-(82 senior fights, 45 rated — see `docs/istanbul-2026/modele_final_istanbul.md`), the real data
+(82 senior fights, 45 rated — see `model/calibrations/2026-12-istanbul.md`), the real data
 showed that boxing carries roughly twice the weight of the initial table fit and
 chess under stress carries less. Cases 5, 10, 11 and 12 shifted accordingly
 towards the stronger boxer, and `tests/expert-cases.json` was updated to preserve

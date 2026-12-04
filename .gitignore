@@ -11,3 +11,6 @@ node_modules
 dist
 # Real fighter evaluations: local only, never pushed
 src/fighters.private.js
+
+# Name <-> id tables of validation data: local only
+*.private.csv
