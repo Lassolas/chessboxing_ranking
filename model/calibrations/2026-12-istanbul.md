@@ -1,5 +1,7 @@
 # Modèle de combat : recalibrage d'après Istanbul 2026
 
+> Rapport de la version de poids `2026.12-istanbul` ([model/weights.json](../weights.json), historique dans [CHANGELOG.md](../CHANGELOG.md)). Les constantes citées plus bas (`ROUND_CONFIGS`, `LEVEL`) vivent désormais dans `model/weights.json`.
+
 Calcul du 3 décembre 2026, mis à jour le 4 décembre avec 59 évaluations (17 ajoutées). Base : les seniors des Championnats du monde WCBO d'Istanbul (17 au 21 novembre 2026). Il y a 82 combats réels, résultats tirés des streams, sans forfaits ni exhibitions. Parmi eux, 45 combats opposent deux combattants notés (Elo + niveau de boxe sur l'échelle de l'app).
 
 Le modèle de départ est `pWinNeutral` / `sideProbs` de `src/model.js`. Les changements ne touchent que des constantes (`ROUND_CONFIGS`, `LEVEL.boxPace`) : aucune formule ne change.

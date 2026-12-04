@@ -6,8 +6,8 @@
 //  https://lassolas.github.io/chessboxing_ranking/ :
 //    • src/model.js  → probabilité de victoire round par round
 //    • src/grid.js   → étoiles (0 à 5) pondérées par la population
-//  Mêmes paramètres (recalibrage Istanbul 2026), mêmes formules : les sorties
-//  sont identiques au site (vérifié par export/verify.mjs).
+//  Mêmes poids (model/weights.json, version dans MODEL_VERSION), mêmes formules :
+//  les sorties sont identiques au site (vérifié par npm test).
 //
 //  ÉCHELLES
 //    Échecs : niveau 0–7  ↔  ELO 800–2400 (1 niveau ≈ 229 ELO).
@@ -34,69 +34,270 @@
 //  Le site affiche les étoiles arrondies à 0,1 (stars(...).toFixed(1)).
 // ═══════════════════════════════════════════════════════════════════════════
 
-export const CHESS_MIN = 0, CHESS_MAX = 7, CHESS_STEP = 0.2;
-export const BOX_MIN = 0, BOX_MAX = 5, BOX_STEP = 0.2;
-
-// Paramètres par round : type, a (poids de l'écart de niveau), k (taux de
-// "round qui continue"). Le dernier round boxe (k = 0) = décision aux points.
-export const ROUND_CONFIGS = {
-  '5': [
-    { type: 'chess', a: 0.159, k: 91 },
-    { type: 'box', a: 2.1378, k: 8.077 },
-    { type: 'chess', a: 0.63, k: 3 },
-    { type: 'box', a: 2.339, k: 15.236 },
-    { type: 'chess', a: 0.98, k: 0.072 },
-    { type: 'box', a: 5.08, k: 0 },
-  ],
-  '7': [
-    { type: 'chess', a: 0.12, k: 80.207 },
-    { type: 'box', a: 2.1378, k: 8.077 },
-    { type: 'chess', a: 0.399, k: 24 },
-    { type: 'box', a: 2.339, k: 15.236 },
-    { type: 'chess', a: 0.567, k: 3.852 },
-    { type: 'box', a: 2.7468, k: 15 },
-    { type: 'chess', a: 0.819, k: 0.25676 },
-    { type: 'box', a: 3.4, k: 0 },
-  ],
-  '9': [
-    { type: 'chess', a: 0.075, k: 320 },
-    { type: 'box', a: 2.1378, k: 8.077 },
-    { type: 'chess', a: 0.252, k: 32 },
-    { type: 'box', a: 2.339, k: 15.236 },
-    { type: 'chess', a: 0.357, k: 5.12 },
-    { type: 'box', a: 2.7468, k: 15 },
-    { type: 'chess', a: 0.511, k: 1.024 },
-    { type: 'box', a: 3.2, k: 45 },
-    { type: 'chess', a: 0.728, k: 0.208 },
-    { type: 'box', a: 3.8, k: 0 },
-  ],
-  '11': [
-    { type: 'chess', a: 0.06, k: 1280 },
-    { type: 'box', a: 2.1378, k: 8.077 },
-    { type: 'chess', a: 0.203, k: 102.4 },
-    { type: 'box', a: 2.339, k: 15.236 },
-    { type: 'chess', a: 0.35, k: 20.64 },
-    { type: 'box', a: 2.7468, k: 15 },
-    { type: 'chess', a: 0.406, k: 4 },
-    { type: 'box', a: 3.2, k: 45 },
-    { type: 'chess', a: 0.581, k: 0.8 },
-    { type: 'box', a: 3.8, k: 55 },
-    { type: 'chess', a: 0.833, k: 0.2 },
-    { type: 'box', a: 4.4, k: 0 },
-  ],
+// ── Poids officiels ─────────────────────────────────────────────────────────
+// Bloc GÉNÉRÉ depuis model/weights.json par `npm run export` : ne pas modifier
+// à la main (npm test échoue si ce bloc diffère de model/weights.json).
+// <weights>
+export const WEIGHTS = {
+  "version": "2026.12-istanbul",
+  "date": "2026-12-04",
+  "summary": "Recalibrage sur les Championnats du monde WCBO d'Istanbul 2026 (boxe x2, boxPace 4->8, échecs sous stress).",
+  "calibration": "model/calibrations/2026-12-istanbul.md",
+  "scales": {
+    "chess": {
+      "min": 0,
+      "max": 7,
+      "step": 0.2,
+      "eloMin": 800,
+      "eloMax": 2400
+    },
+    "box": {
+      "min": 0,
+      "max": 5,
+      "step": 0.2
+    }
+  },
+  "level": {
+    "chessLength": 0.2,
+    "chessGap": 0.5,
+    "boxStoppage": 0.4,
+    "boxPace": 8,
+    "boxGap": 0.9,
+    "noviceGap": 1.5,
+    "whiteEdge": 0.1
+  },
+  "population": {
+    "eloMean": 1500,
+    "eloSd": 500,
+    "boxMean": 2.6,
+    "boxSd": 1.55,
+    "rho": -0.15
+  },
+  "formats": {
+    "5": {
+      "minExpectedRounds": 3,
+      "rounds": [
+        [
+          "chess",
+          0.159,
+          91
+        ],
+        [
+          "box",
+          2.1378,
+          8.077
+        ],
+        [
+          "chess",
+          0.63,
+          3
+        ],
+        [
+          "box",
+          2.339,
+          15.236
+        ],
+        [
+          "chess",
+          0.98,
+          0.072
+        ],
+        [
+          "box",
+          5.08,
+          0
+        ]
+      ]
+    },
+    "7": {
+      "minExpectedRounds": 4,
+      "rounds": [
+        [
+          "chess",
+          0.12,
+          80.207
+        ],
+        [
+          "box",
+          2.1378,
+          8.077
+        ],
+        [
+          "chess",
+          0.399,
+          24
+        ],
+        [
+          "box",
+          2.339,
+          15.236
+        ],
+        [
+          "chess",
+          0.567,
+          3.852
+        ],
+        [
+          "box",
+          2.7468,
+          15
+        ],
+        [
+          "chess",
+          0.819,
+          0.25676
+        ],
+        [
+          "box",
+          3.4,
+          0
+        ]
+      ]
+    },
+    "9": {
+      "minExpectedRounds": 5,
+      "rounds": [
+        [
+          "chess",
+          0.075,
+          320
+        ],
+        [
+          "box",
+          2.1378,
+          8.077
+        ],
+        [
+          "chess",
+          0.252,
+          32
+        ],
+        [
+          "box",
+          2.339,
+          15.236
+        ],
+        [
+          "chess",
+          0.357,
+          5.12
+        ],
+        [
+          "box",
+          2.7468,
+          15
+        ],
+        [
+          "chess",
+          0.511,
+          1.024
+        ],
+        [
+          "box",
+          3.2,
+          45
+        ],
+        [
+          "chess",
+          0.728,
+          0.208
+        ],
+        [
+          "box",
+          3.8,
+          0
+        ]
+      ]
+    },
+    "11": {
+      "minExpectedRounds": 6,
+      "rounds": [
+        [
+          "chess",
+          0.06,
+          1280
+        ],
+        [
+          "box",
+          2.1378,
+          8.077
+        ],
+        [
+          "chess",
+          0.203,
+          102.4
+        ],
+        [
+          "box",
+          2.339,
+          15.236
+        ],
+        [
+          "chess",
+          0.35,
+          20.64
+        ],
+        [
+          "box",
+          2.7468,
+          15
+        ],
+        [
+          "chess",
+          0.406,
+          4
+        ],
+        [
+          "box",
+          3.2,
+          45
+        ],
+        [
+          "chess",
+          0.581,
+          0.8
+        ],
+        [
+          "box",
+          3.8,
+          55
+        ],
+        [
+          "chess",
+          0.833,
+          0.2
+        ],
+        [
+          "box",
+          4.4,
+          0
+        ]
+      ]
+    }
+  }
 };
+// </weights>
+
+export const MODEL_VERSION = WEIGHTS.version;
+export const { min: CHESS_MIN, max: CHESS_MAX, step: CHESS_STEP } = WEIGHTS.scales.chess;
+export const { min: BOX_MIN, max: BOX_MAX, step: BOX_STEP } = WEIGHTS.scales.box;
+
+// Paramètres par round : [type, a (poids de l'écart de niveau), k (taux de
+// "le combat continue")]. Le dernier round boxe (k = 0) = décision aux points.
+export const ROUND_CONFIGS = Object.fromEntries(Object.entries(WEIGHTS.formats)
+  .map(([key, f]) => [key, f.rounds.map(([type, a, k]) => ({ type, a, k }))]));
 
 // Ajustements selon le niveau moyen (m = échecs 0–7, n = boxe 0–5) :
-//   chessLength : parties plus longues à haut niveau      k × e^(0.2·(m−3))
-//   chessGap    : gros écart aux échecs = fin rapide      k × e^(−0.5·|Δéchecs|) (sauf round 1)
-//   boxStoppage : arrêts plus fréquents à haut niveau     k × e^(−0.4·(n−2))
-//   boxPace/Gap : boxeurs proches vont au bout            k × 8·e^(−0.9·|Δboxe|)
-//   noviceGap   : sous le niveau 1 de boxe, on compte b − 1.5·(1 − b)
+//   chessLength : parties plus longues à haut niveau      k × e^(chessLength·(m−3))
+//   chessGap    : gros écart aux échecs = fin rapide      k × e^(−chessGap·|Δéchecs|) (sauf round 1)
+//   boxStoppage : arrêts plus fréquents à haut niveau     k × e^(−boxStoppage·(n−2))
+//   boxPace/Gap : boxeurs proches vont au bout            k × boxPace·e^(−boxGap·|Δboxe|)
+//   noviceGap   : sous le niveau 1 de boxe, on compte b − noviceGap·(1 − b)
 //   whiteEdge   : avantage des blancs (expert+), réduit à 1/5 pour débutants
-export const LEVEL = { chessLength: 0.2, chessGap: 0.5, boxStoppage: 0.4, boxPace: 8, boxGap: 0.9, noviceGap: 1.5, whiteEdge: 0.1 };
+export const LEVEL = WEIGHTS.level;
 
 // Population estimée (pondère les étoiles).
-export const POP_MODEL = { eloMean: 1500, eloSd: 500, boxMean: 2.6, boxSd: 1.55, rho: -0.15 };
+export const POP_MODEL = WEIGHTS.population;
 
 export const eloOf = c => Math.round(800 + c * (1600 / 7));
 export const levelOfElo = elo => (elo - 800) * 7 / 1600;

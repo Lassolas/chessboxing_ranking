@@ -1,8 +1,8 @@
-// Vérifie que export/chessboxing_model.js donne exactement les mêmes résultats
-// que le site (src/model.js + src/grid.js). Lancer : node export/verify.mjs
+// Checks that export/chessboxing_model.js gives exactly the same results as the
+// site (src/model.js + src/grid.js). Part of npm test.
 import * as site from '../src/model.js';
 import * as grid from '../src/grid.js';
-import * as cb from './chessboxing_model.js';
+import * as cb from '../export/chessboxing_model.js';
 
 let seed = 42;
 const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
