@@ -123,7 +123,7 @@ The round parameters were built in two stages:
 2. **Istanbul 2026 recalibration (current model):** recalibrated on 82 real senior
    fights from the WCBO World Championships in Istanbul (Nov 2026), including 45
    fights where both fighters were rated (27 used for tuning + 18 out-of-sample
-   validation fights, Brier 0.108 vs 0.116 before). See `modele_final_istanbul.md`
+   validation fights, Brier 0.108 vs 0.116 before). See `docs/istanbul-2026/modele_final_istanbul.md`
    for the full derivation and validation:
    - **Boxing rounds (including decision):** `a × 2` (and `LEVEL.boxPace` doubled
      from 4 to 8 to keep stoppage rates realistic).
@@ -495,7 +495,7 @@ checks all of these rules.
    recalibrated on Istanbul 2026; the remaining adjustments are expert estimates).
 8. **Base table + Istanbul recalibration:** the 7-round base shape comes from a
    table of per-round probabilities, then recalibrated on 82 senior fights (45
-   rated) from WCBO Worlds Istanbul 2026 (`modele_final_istanbul.md`).
+   rated) from WCBO Worlds Istanbul 2026 (`docs/istanbul-2026/modele_final_istanbul.md`).
 
 ---
 
@@ -507,7 +507,7 @@ favourite, and how the fight usually ends. The initial boxing pace and gap rule
 (section 4) were tuned on it.
 
 After recalibrating the model on the WCBO World Championships in Istanbul 2026
-(82 senior fights, 45 rated — see `modele_final_istanbul.md`), the real data
+(82 senior fights, 45 rated — see `docs/istanbul-2026/modele_final_istanbul.md`), the real data
 showed that boxing carries roughly twice the weight of the initial table fit and
 chess under stress carries less. Cases 5, 10, 11 and 12 shifted accordingly
 towards the stronger boxer, and `tests/expert-cases.json` was updated to preserve

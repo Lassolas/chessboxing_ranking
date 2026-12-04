@@ -36,7 +36,7 @@ export const MATCHMAKING_CONSTRAINTS = {
 export const ROUND_CONFIGS = {
 
   // ── 5-round format (6 params: 5 fighting C B C B C + boxing decision) ──
-  // Recalibrated from WCBO Worlds Istanbul 2026 (see modele_final_istanbul.md).
+  // Recalibrated from WCBO Worlds Istanbul 2026 (see docs/istanbul-2026/modele_final_istanbul.md).
   '5': {
     label: '5',
     minExpectedRounds: 3.0,
@@ -51,7 +51,7 @@ export const ROUND_CONFIGS = {
   },
 
   // ── 7-round format (8 params: 7 fighting C B C B C B C + boxing decision) ──
-  // Recalibrated from WCBO Worlds Istanbul 2026 (see modele_final_istanbul.md).
+  // Recalibrated from WCBO Worlds Istanbul 2026 (see docs/istanbul-2026/modele_final_istanbul.md).
   '7': {
     label: '7',
     minExpectedRounds: 4.0,
@@ -68,7 +68,7 @@ export const ROUND_CONFIGS = {
   },
 
   // ── 9-round format (10 params: 9 fighting C B C B C B C B C + boxing decision) ──
-  // Extrapolated with the 7-round Istanbul 2026 rule (see modele_final_istanbul.md).
+  // Extrapolated with the 7-round Istanbul 2026 rule (see docs/istanbul-2026/modele_final_istanbul.md).
   '9': {
     label: '9',
     minExpectedRounds: 5,
@@ -87,7 +87,7 @@ export const ROUND_CONFIGS = {
   },
 
   // ── 11-round format (12 params: 11 fighting C B C B C B C B C B C + boxing decision) ──
-  // Extrapolated with the 7-round Istanbul 2026 rule (see modele_final_istanbul.md).
+  // Extrapolated with the 7-round Istanbul 2026 rule (see docs/istanbul-2026/modele_final_istanbul.md).
   '11': {
     label: '11',
     minExpectedRounds: 6,
