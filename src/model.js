@@ -1,5 +1,12 @@
-export const CHESS_MIN = 0, CHESS_MAX = 7, CHESS_STEP = 0.2;
-export const BOX_MIN = 0, BOX_MAX = 5, BOX_STEP = 0.2;
+// ── Official weights ────────────────────────────────────────────────────────
+// Every tunable number of the model lives in model/weights.json (versioned,
+// validated by `npm test`). Do not hard-code weights here: change that file,
+// bump its version and follow model/README.md.
+import WEIGHTS from '../model/weights.json' with { type: 'json' };
+
+export const MODEL_VERSION = WEIGHTS.version;
+export const { min: CHESS_MIN, max: CHESS_MAX, step: CHESS_STEP } = WEIGHTS.scales.chess;
+export const { min: BOX_MIN, max: BOX_MAX, step: BOX_STEP } = WEIGHTS.scales.box;
 
 export const MATCHMAKING_CONSTRAINTS = {
   strict: {
@@ -10,124 +17,26 @@ export const MATCHMAKING_CONSTRAINTS = {
   }
 };
 
-// ── Round format configurations ─────────────────────────────────────────────
-// Formats: 5 / 7 / 9 / 11 fighting rounds.
-//   - Rounds always alternate chess / boxing, starting AND ending with chess.
-//   - One extra boxing DECISION round is appended (k = 0) — it is NOT a
-//     fighting round; it models the boxing-points tiebreak if the fight is
-//     still tied after all chess/boxing rounds.
-//   - Total params = fighting rounds + 1  →  6 / 8 / 10 / 12 entries.
-//
-// Anchor formats: 7-round (fitted from data) and 11-round (user-provided).
-// Derived formats: 9-round (linear interpolation, t = 0.5) and
-//                  5-round (linear extrapolation, t = −0.5).
-//
-// Interpolation formula: param(n) = param_7 + t × (param_11 − param_7)
-//   where t = (n − 7) / (11 − 7).
-//
-// Role-based positions (not at the same index in every format):
-//   • "last chess fighting round" : R7 in 7R, R9 in 9R, R5 in 5R, R11 in 11R
-//   • "boxing decision round"     : R8 in 7R, R10 in 9R, R6 in 5R, R12 in 11R
-// These are interpolated/extrapolated using the 7R and 11R anchor values for
-// those roles, not the absolute-position values.
-//
-// Edit a / k values here to tune any format.
+// Round formats (5 / 7 / 9 / 11 fighting rounds): rounds alternate chess and
+// boxing, start and end with chess, plus one boxing DECISION round (k = 0).
+// Each round: a = weight of the level gap, k = "fight goes on" rate.
+// See docs/probability-model.md sections 2–3.
+export const ROUND_CONFIGS = Object.fromEntries(Object.entries(WEIGHTS.formats).map(([key, f]) => [key, {
+  label: key,
+  minExpectedRounds: f.minExpectedRounds,
+  params: f.rounds.map(([type, a, k]) => ({ type, a, k })),
+}]));
 
-export const ROUND_CONFIGS = {
-
-  // ── 5-round format (6 params: 5 fighting C B C B C + boxing decision) ──
-  // Recalibrated from WCBO Worlds Istanbul 2026 (see docs/istanbul-2026/modele_final_istanbul.md).
-  '5': {
-    label: '5',
-    minExpectedRounds: 3.0,
-    params: [
-      { type: 'chess', a: 0.159, k: 91 }, // R1  poids ×0.3, k0 ×0.35
-      { type: 'box', a: 2.1378, k: 8.077 }, // R2  poids ×2
-      { type: 'chess', a: 0.63, k: 3 }, // R3  poids ×0.7, k0 ×0.15
-      { type: 'box', a: 2.339, k: 15.236 }, // R4  poids ×2
-      { type: 'chess', a: 0.98, k: 0.072 }, // R5* poids ×0.7, k0 ×0.15
-      { type: 'box', a: 5.08, k: 0 }, // R6  poids ×2 (decision)
-    ],
-  },
-
-  // ── 7-round format (8 params: 7 fighting C B C B C B C + boxing decision) ──
-  // Recalibrated from WCBO Worlds Istanbul 2026 (see docs/istanbul-2026/modele_final_istanbul.md).
-  '7': {
-    label: '7',
-    minExpectedRounds: 4.0,
-    params: [
-      { type: 'chess', a: 0.12, k: 80.207 }, // R1  poids ×0.3, k0 ×1
-      { type: 'box', a: 2.1378, k: 8.077 }, // R2  poids ×2
-      { type: 'chess', a: 0.399, k: 24 }, // R3  poids ×0.7, k0 ×0.4
-      { type: 'box', a: 2.339, k: 15.236 }, // R4  poids ×2
-      { type: 'chess', a: 0.567, k: 3.852 }, // R5  poids ×0.7, k0 ×0.4
-      { type: 'box', a: 2.7468, k: 15 }, // R6  poids ×2
-      { type: 'chess', a: 0.819, k: 0.25676 }, // R7* poids ×0.7, k0 ×0.4
-      { type: 'box', a: 3.4, k: 0 }, // R8  poids ×2 (decision)
-    ],
-  },
-
-  // ── 9-round format (10 params: 9 fighting C B C B C B C B C + boxing decision) ──
-  // Extrapolated with the 7-round Istanbul 2026 rule (see docs/istanbul-2026/modele_final_istanbul.md).
-  '9': {
-    label: '9',
-    minExpectedRounds: 5,
-    params: [
-      { type: 'chess', a: 0.075, k: 320 }, // R1
-      { type: 'box', a: 2.1378, k: 8.077 }, // R2
-      { type: 'chess', a: 0.252, k: 32 }, // R3
-      { type: 'box', a: 2.339, k: 15.236 }, // R4
-      { type: 'chess', a: 0.357, k: 5.12 }, // R5
-      { type: 'box', a: 2.7468, k: 15 }, // R6
-      { type: 'chess', a: 0.511, k: 1.024 }, // R7
-      { type: 'box', a: 3.2, k: 45 }, // R8
-      { type: 'chess', a: 0.728, k: 0.208 }, // R9*
-      { type: 'box', a: 3.8, k: 0 }, // R10 decision
-    ],
-  },
-
-  // ── 11-round format (12 params: 11 fighting C B C B C B C B C B C + boxing decision) ──
-  // Extrapolated with the 7-round Istanbul 2026 rule (see docs/istanbul-2026/modele_final_istanbul.md).
-  '11': {
-    label: '11',
-    minExpectedRounds: 6,
-    params: [
-      { type: 'chess', a: 0.06, k: 1280 }, // R1
-      { type: 'box', a: 2.1378, k: 8.077 }, // R2
-      { type: 'chess', a: 0.203, k: 102.4 }, // R3
-      { type: 'box', a: 2.339, k: 15.236 }, // R4
-      { type: 'chess', a: 0.35, k: 20.64 }, // R5
-      { type: 'box', a: 2.7468, k: 15 }, // R6
-      { type: 'chess', a: 0.406, k: 4 }, // R7
-      { type: 'box', a: 3.2, k: 45 }, // R8
-      { type: 'chess', a: 0.581, k: 0.8 }, // R9
-      { type: 'box', a: 3.8, k: 55 }, // R10
-      { type: 'chess', a: 0.833, k: 0.2 }, // R11*
-      { type: 'box', a: 4.4, k: 0 }, // R12 decision
-    ],
-  },
-};
-
-// ── Level adjustments ───────────────────────────────────────────────────────
-// The fitted round parameters describe a club-level fight (chess ≈ 1486 ELO,
-// boxing ≈ Amateur). These values bend them with the fighters' average level
-// (m = average chess level 0–7, n = average boxing level 0–5):
-//   chessLength  chess round end rate k × e^(chessLength·(m − 3)):
-//                higher-level chess games last longer and go to decision more.
-//   boxStoppage  boxing round end rate k × e^(−boxStoppage·(n − 2)):
-//                higher-level boxers stop each other more often.
-//   boxPace      boxing round end rate also × boxPace × e^(−boxGap·|Δbox|):
-//   boxGap       close boxers rarely stop each other early (fights go long),
-//                a big boxing mismatch ends in a quick knockout. Tuned on a
-//                test set of expert-judged matchups.
-//   chessGap     chess round end rate also × e^(−chessGap·|Δchess|): a big
-//                chess mismatch collapses fast, whatever the level. Not in
-//                round 1: players stall in the opening, mates there are rare.
-//   whiteEdge    edge for white in each chess round at Expert level and up
-//                (m ≥ 5), shrinking to a fifth of it for total beginners.
-//                0.1 ≈ white wins 55 % of equal fights decided at the board.
-// With chessLength = boxStoppage = 0 the model is the fitted club-level one.
-export const LEVEL = { chessLength: 0.2, chessGap: 0.5, boxStoppage: 0.4, boxPace: 8, boxGap: 0.9, noviceGap: 1.5, whiteEdge: 0.1 };
+// Level adjustments (m = average chess level 0–7, n = average boxing level 0–5):
+//   chessLength  chess k × e^(chessLength·(m − 3)): higher-level games last longer.
+//   boxStoppage  boxing k × e^(−boxStoppage·(n − 2)): better boxers stop each other more.
+//   boxPace/Gap  boxing k also × boxPace × e^(−boxGap·|Δbox|): close boxers go long.
+//   chessGap     chess k also × e^(−chessGap·|Δchess|), not in round 1.
+//   noviceGap    below boxing 1, a fighter counts as b − noviceGap·(1 − b) in the ring.
+//   whiteEdge    white's edge per chess round at Expert level (m ≥ 5), a fifth for beginners.
+// See docs/probability-model.md section 4.
+export const LEVEL = { ...WEIGHTS.level };
+export const POPULATION = { ...WEIGHTS.population };
 
 let _activeKey = '7';
 // Your pieces: +1 white, -1 black, 0 not drawn yet (average of both).
