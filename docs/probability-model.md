@@ -35,8 +35,8 @@ going from Experienced amateur to Elite / Pro. This is a deliberate design choic
 approximation. The one exception is boxing below level 1 (never really sparred),
 which is penalized extra in the ring (section 4).
 
-For reference, in the model one boxing level shifts the odds of a decided boxing
-round by a factor e^(2a) with a ≈ 1.07–1.37, which is about as much as 370–480 ELO
+For reference, in the Istanbul-recalibrated model one boxing level shifts the odds of a decided boxing
+round by a factor e^(2a) with a ≈ 2.14–2.75, which is about as much as 740–950 ELO
 shifts a chess game under the ELO formula.
 
 ---
@@ -112,109 +112,117 @@ Code: `matchupProbsForSide()` and `getWinBreakdown()` in `src/model.js`.
 
 ### 3.1 Where they come from
 
-- **7 rounds:** fitted on a table of per-round probabilities
-  (`computations/Probability_winning_per_round.csv`, 165 rows: boxing gap −5…5 ×
-  chess gap −7…7, for 8 rounds). The fitting script
-  (`computations/fit_round_model.py`) compares four model shapes; the app uses the
-  simplest one, "SoftmaxLinear" (section 2). The boxing rounds keep their fitted
-  values, except round 6 (see 3.2). The chess rounds were then retuned by hand (see 3.2).
-- **11 rounds:** set by hand.
-- **9 rounds:** interpolated halfway between 7 and 11 rounds, per round role
-  (for example "last chess round" and "decision" are matched by role, not by
-  position).
-- **5 rounds:** extrapolated from 7 and 11 rounds, with floors where
-  extrapolation gave impossible values, then retuned by hand.
+The round parameters were built in two stages:
 
-Originally fitted 7-round chess values, before retuning (from the comments in
-`ROUND_CONFIGS`):
+1. **Initial table fit:** the 7-round values were fitted on a table of per-round
+   probabilities (`computations/Probability_winning_per_round.csv`, 165 rows:
+   boxing gap −5…5 × chess gap −7…7, for 8 rounds) using the "SoftmaxLinear"
+   shape (`computations/fit_round_model.py`). 11 rounds was set by hand, 9 rounds
+   interpolated halfway between 7 and 11 by round role, and 5 rounds extrapolated
+   and retuned by hand.
+2. **Istanbul 2026 recalibration (current model):** recalibrated on 82 real senior
+   fights from the WCBO World Championships in Istanbul (Nov 2026), including 45
+   fights where both fighters were rated (27 used for tuning + 18 out-of-sample
+   validation fights, Brier 0.108 vs 0.116 before). See `modele_final_istanbul.md`
+   for the full derivation and validation:
+   - **Boxing rounds (including decision):** `a × 2` (and `LEVEL.boxPace` doubled
+     from 4 to 8 to keep stoppage rates realistic).
+   - **Chess rounds under stress:** `a × 0.3` in R1, `a × 0.7` in later chess
+     rounds (early blunders/time pressure dilute the ELO gap).
+   - **Chess continuation `k`:** in 5 rounds, R1 `× 0.35` (capped under 3 % R1
+     finishes) and R3/R5 `× 0.15`; in 7 rounds (and extrapolated to 9/11 rounds),
+     R1 `× 1` and later chess rounds `× 0.4`.
+
+7-round chess values from the initial table fit to the current Istanbul-calibrated model:
 
 | Round | a fitted | k fitted | a now | k now |
 |---|---|---|---|---|
-| R1 | 0.4516 | 124.2 | 0.40 | 80.2 |
-| R3 | 0.3974 | 7.9 | 0.57 | 60 |
-| R5 | 0.6434 | 2.1 | 0.81 | 9.63 |
-| R7 | 0.3801 | 0.4 | 1.17 | 0.64 |
+| R1 | 0.4516 | 124.2 | 0.12 | 80.207 |
+| R3 | 0.3974 | 7.9 | 0.399 | 24 |
+| R5 | 0.6434 | 2.1 | 0.567 | 3.852 |
+| R7 | 0.3801 | 0.4 | 0.819 | 0.25676 |
 
-### 3.2 Key chess rounds (time wins)
+### 3.2 Key chess rounds (time wins & stress)
 
-Some chess rounds carry an extra bias: **round 3 in 5-round fights** (a = 0.90) and
-**round 5 in 7-round fights** (a = 0.81). These are the rounds where a clearly
-better chess player can force a win on time, so the level gap matters more there.
-In 7-round fights round 5 has k = 9.63 (3× the earlier 3.21): between close
-club players it rarely finishes, and it only becomes decisive through the chess
-gap rule (section 4) when one player is clearly better.
+Chess games in real fights finish earlier than in the original table (39 % of
+5-round fights at Istanbul ended in R3), driven by stress and post-boxing fatigue
+rather than pure ELO skill. Lowering `k` in later chess rounds reproduces the real
+round-of-finish distribution, while scaling chess `a` down (`× 0.3` in R1, `× 0.7`
+thereafter) prevents stronger chess players from winning too fast and keeps upset
+rates aligned with real fights. In 7-round finals, R1 keeps `k = 80.207` (no R1
+finishes were observed in 14 finals).
 
-The third boxing round (R6 in 7, 9 and 11-round fights) has k = 15 instead of
-the fitted 38.3, so a better boxer can still win a long fight in the ring.
+The third boxing round (R6 in 7, 9 and 11-round fights) uses `k = 15` (down from
+the initial 38.3) so a better boxer can still finish a long fight in the ring.
 
 ### 3.3 Why more rounds favour the boxer
 
 More rounds mean more boxing rounds, and more chess time for the weaker chess
 player to stall. So a fight between a strong chess player and a strong boxer tilts
 towards the boxer as the format gets longer. This is intended. Example: a 2400 ELO
-novice boxer against an 800 ELO professional wins 15.7 % over 7 rounds and 0.3 %
+novice boxer against an 800 ELO professional wins 2.5 % over 7 rounds and 0.1 %
 over 11.
 
 ### 3.4 Current values
 
-The fitted values are for a club-level fight; section 4 adjusts `k` (and adds the
+The base values describe a club-level fight; section 4 adjusts `k` (and adds the
 white edge) for other levels.
 
 #### 5 rounds (early-stoppage threshold: 3 expected rounds)
 
 | Round | Type | a | k |
 |---|---|---|---|
-| R1 | chess | 0.53 | 260 |
-| R2 | boxing | 1.0689 | 8.077 |
-| R3 | chess | 0.90 | 20 |
-| R4 | boxing | 1.1695 | 15.236 |
-| R5 | chess | 1.40 | 0.48 |
-| Decision | boxing | 2.54 | 0 |
+| R1 | chess | 0.159 | 91 |
+| R2 | boxing | 2.1378 | 8.077 |
+| R3 | chess | 0.63 | 3 |
+| R4 | boxing | 2.339 | 15.236 |
+| R5 | chess | 0.98 | 0.072 |
+| Decision | boxing | 5.08 | 0 |
 
 #### 7 rounds (threshold: 4)
 
 | Round | Type | a | k |
 |---|---|---|---|
-| R1 | chess | 0.40 | 80.207 |
-| R2 | boxing | 1.0689 | 8.077 |
-| R3 | chess | 0.57 | 60 |
-| R4 | boxing | 1.1695 | 15.236 |
-| R5 | chess | 0.81 | 9.63 |
-| R6 | boxing | 1.3734 | 15 |
-| R7 | chess | 1.17 | 0.6419 |
-| Decision | boxing | 1.70 | 0 |
+| R1 | chess | 0.12 | 80.207 |
+| R2 | boxing | 2.1378 | 8.077 |
+| R3 | chess | 0.399 | 24 |
+| R4 | boxing | 2.339 | 15.236 |
+| R5 | chess | 0.567 | 3.852 |
+| R6 | boxing | 2.7468 | 15 |
+| R7 | chess | 0.819 | 0.25676 |
+| Decision | boxing | 3.4 | 0 |
 
-#### 9 rounds (threshold: 5)
-
-| Round | Type | a | k |
-|---|---|---|---|
-| R1 | chess | 0.25 | 320 |
-| R2 | boxing | 1.0689 | 8.077 |
-| R3 | chess | 0.36 | 80 |
-| R4 | boxing | 1.1695 | 15.236 |
-| R5 | chess | 0.51 | 12.8 |
-| R6 | boxing | 1.3734 | 15 |
-| R7 | chess | 0.73 | 2.56 |
-| R8 | boxing | 1.60 | 45 |
-| R9 | chess | 1.04 | 0.52 |
-| Decision | boxing | 1.90 | 0 |
-
-#### 11 rounds (threshold: 6)
+#### 9 rounds (threshold: 5, extrapolated from 7R rule)
 
 | Round | Type | a | k |
 |---|---|---|---|
-| R1 | chess | 0.20 | 1280 |
-| R2 | boxing | 1.0689 | 8.077 |
-| R3 | chess | 0.29 | 256 |
-| R4 | boxing | 1.1695 | 15.236 |
-| R5 | chess | 0.50 | 51.6 |
-| R6 | boxing | 1.3734 | 15 |
-| R7 | chess | 0.58 | 10 |
-| R8 | boxing | 1.60 | 45 |
-| R9 | chess | 0.83 | 2 |
-| R10 | boxing | 1.90 | 55 |
-| R11 | chess | 1.19 | 0.5 |
-| Decision | boxing | 2.20 | 0 |
+| R1 | chess | 0.075 | 320 |
+| R2 | boxing | 2.1378 | 8.077 |
+| R3 | chess | 0.252 | 32 |
+| R4 | boxing | 2.339 | 15.236 |
+| R5 | chess | 0.357 | 5.12 |
+| R6 | boxing | 2.7468 | 15 |
+| R7 | chess | 0.511 | 1.024 |
+| R8 | boxing | 3.2 | 45 |
+| R9 | chess | 0.728 | 0.208 |
+| Decision | boxing | 3.8 | 0 |
+
+#### 11 rounds (threshold: 6, extrapolated from 7R rule)
+
+| Round | Type | a | k |
+|---|---|---|---|
+| R1 | chess | 0.06 | 1280 |
+| R2 | boxing | 2.1378 | 8.077 |
+| R3 | chess | 0.203 | 102.4 |
+| R4 | boxing | 2.339 | 15.236 |
+| R5 | chess | 0.35 | 20.64 |
+| R6 | boxing | 2.7468 | 15 |
+| R7 | chess | 0.406 | 4 |
+| R8 | boxing | 3.2 | 45 |
+| R9 | chess | 0.581 | 0.8 |
+| R10 | boxing | 3.8 | 55 |
+| R11 | chess | 0.833 | 0.2 |
+| Decision | boxing | 4.4 | 0 |
 
 ---
 
@@ -231,7 +239,7 @@ chess rounds:   k × e^(0.2 × (m − 3))     longer games between strong player
                   × e^(−0.5 × |Δc|)       from round 2 of chess on (not round 1):
                                           a big mismatch collapses fast
 boxing rounds:  k × e^(−0.4 × (n − 2))    more stoppages between strong boxers
-                  × 4 × e^(−0.9 × |Δb|)   close boxers rarely stop each other
+                  × 8 × e^(−0.9 × |Δb|)   close boxers rarely stop each other
                                           early; a big mismatch is a quick KO
 boxing gap:     uses ring levels, b − 1.5 × (1 − b) below level 1
 white edge:     s + w for white, s − w for black, in chess rounds only
@@ -244,20 +252,22 @@ white edge:     s + w for white, s − w for black, in chess rounds only
 - **Chess mismatch.** A clearly better chess player finishes the game quickly,
   and can force a win on time in the key rounds. This applies to every chess
   round except the first: in round 1 players stall in the opening and mates are
-  rare. Example, 1800 vs 800 ELO with equal Amateur boxing, 7 rounds: the fight
-  reaches round 4 28 % of the time and the 1800 player wins 96 %.
+  rare. Example, 1800 vs 800 ELO with equal Regular sparrer boxing (2.0), 7 rounds:
+  the fight reaches round 4 26 % of the time and the 1800 player wins 95 %.
 - **Boxing gap.** Between close boxers stoppages are rare and fights go long;
-  a big boxing mismatch ends in a quick knockout. The factor 4 and 0.9 were
-  tuned on the expert test set (section 10): with a one-level gap the factor is
-  1.6, with a two-level gap 0.66, with a three-level gap 0.27.
+  a big boxing mismatch ends in a quick knockout. The pace factor was doubled
+  from 4 to 8 in the Istanbul 2026 recalibration to offset the doubled boxing
+  weights `a` and keep overall stoppage rates aligned with observed fights (~40 %):
+  with a one-level gap the factor is 3.3, with a two-level gap 1.32, with a
+  three-level gap 0.54.
 - **Novice penalty.** A fighter below boxing level 1 has never really sparred
   and is very easy to knock out, more than the even scale says. In the ring
   their level counts as b − 1.5 × (1 − b): level 0 fights like −1.5, level 0.5
   like −0.25. Example, 7 rounds: a 2400 ELO fighter with boxing 0 against a
-  1000 ELO Amateur now wins only 15 %, and the Amateur knocks them out in round 2
-  85 % of the time.
-- **Stoppage rate.** Novices rarely stop each other; semi-pros and pros often do.
-  At n = 2 (Amateur) the factor is 1.
+  1000 ELO Regular sparrer (2.0) wins only 2.3 %, and the opponent knocks them
+  out in round 2 97 % of the time.
+- **Stoppage rate.** Novices rarely stop each other; experienced amateurs and
+  pros often do. At n = 2 the factor is 1.
 - **White edge.** White has a first-move advantage that grows with chess level.
   At full strength (w = 0.1, from Expert, m ≥ 5) white wins 55 % of equal fights
   that are decided at the board; total beginners get a fifth of it.
@@ -266,18 +276,18 @@ Effect on an equal 7-round fight:
 
 | Both fighters | Ends at the board | Ends by stoppage | Boxing decision | Expected length |
 |---|---|---|---|---|
-| Beginners (1028 ELO, Beginner) | 81 % | 7 % | 11 % | 6.1 |
-| Club (1486 ELO, Amateur) | 72 % | 11 % | 17 % | 6.2 |
-| Strong (1942 ELO, Semi-Pro) | 57 % | 22 % | 21 % | 6.0 |
-| Elite (2400 ELO, Pro) | 44 % | 31 % | 25 % | 5.9 |
+| Beginners (1028 ELO, Gym boxer 1.0) | 93 % | 3 % | 4 % | 5.5 |
+| Club (1486 ELO, Regular sparrer 2.0) | 88 % | 5 % | 6 % | 5.8 |
+| Strong (1942 ELO, Amateur 3.0) | 82 % | 8 % | 10 % | 6.1 |
+| Elite (2400 ELO, Elite / Pro 5.0) | 69 % | 17 % | 14 % | 6.0 |
 
 White against black in an equal 7-round fight:
 
 | Both fighters | White wins | Black wins | White's share of board finishes |
 |---|---|---|---|
-| Beginners | 51.5 % | 48.5 % | 51.8 % |
-| Club | 52.5 % | 47.5 % | 53.4 % |
-| Strong | 52.8 % | 47.2 % | 55.0 % |
+| Beginners | 51.7 % | 48.3 % | 51.8 % |
+| Club | 53.0 % | 47.0 % | 53.4 % |
+| Strong | 54.1 % | 45.9 % | 55.0 % |
 
 The data table itself lists fighter A as white and gives white 51.4 % in an equal
 fight.
@@ -298,29 +308,29 @@ The star rating always uses "not drawn", so it never depends on a coin toss.
 
 ## 6. Worked example
 
-You: 1500 ELO, boxing 2.0 (Amateur). Opponent: 1810 ELO, boxing 1.2 (Beginner).
+You: 1500 ELO, boxing 2.0 (Regular sparrer). Opponent: 1810 ELO, boxing 1.2 (Gym boxer).
 7 rounds, colours not drawn.
 
 - m = (3.06 + 4.42) / 2 ≈ 3.7 and the chess gap is 1.36 levels, so chess `k`
   × 1.15 in round 1 and × 1.15 × e^(−0.5 × 1.36) ≈ 0.58 from round 3 on.
 - n = (2.0 + 1.2) / 2 = 1.6 and the boxing gap is 0.8, so boxing `k`
-  × 1.17 × 4 × e^(−0.9 × 0.8) ≈ 2.28.
+  × 1.17 × 8 × e^(−0.9 × 0.8) ≈ 4.57.
 - White edge w ≈ 0.079.
 
 | Round | Type | You win | They win | Still on |
 |---|---|---|---|---|
-| R1 | chess | 0.6 % | 1.8 % | 97.6 % |
-| R2 | boxing | 10.8 % | 2.0 % | 84.8 % |
-| R3 | chess | 1.0 % | 4.9 % | 78.9 % |
-| R4 | boxing | 5.3 % | 0.8 % | 72.8 % |
-| R5 | chess | 2.7 % | 24.3 % | 45.8 % |
-| R6 | boxing | 3.7 % | 0.4 % | 41.7 % |
-| R7 | chess | 1.6 % | 37.3 % | 2.9 % |
-| Decision | boxing | 2.7 % | 0.2 % | 0.0 % |
+| R1 | chess | 0.9 % | 1.2 % | 97.9 % |
+| R2 | boxing | 12.7 % | 0.4 % | 84.7 % |
+| R3 | chess | 3.0 % | 8.9 % | 72.9 % |
+| R4 | boxing | 6.2 % | 0.1 % | 66.5 % |
+| R5 | chess | 6.3 % | 29.3 % | 30.8 % |
+| R6 | boxing | 3.6 % | 0.0 % | 27.2 % |
+| R7 | chess | 2.6 % | 23.4 % | 1.2 % |
+| Decision | boxing | 1.2 % | 0.0 % | 0.0 % |
 
-Result: you win **28.4 %** (29.5 % as white, 27.3 % as black). You win in the ring
-22.5 % and at the board 5.9 %; you lose at the board 68.2 % and in the ring 3.4 %.
-Expected length 5.3 rounds.
+Result: you win **36.5 %** (38.2 % as white, 34.7 % as black). You win in the ring
+23.6 % and at the board 12.8 %; you lose at the board 62.9 % and in the ring 0.6 %.
+Expected length 4.8 rounds.
 
 The game plan on the page follows from this table: your best round is R2 and the
 danger rounds are R5 and R7 (section 8.3).
@@ -335,9 +345,9 @@ The ideal would be "a fighter with more stars always has more than 50 % to win".
 That is impossible with this model, because the relation "beats with more than
 50 %" has **rock-paper-scissors cycles**. Example, 7 rounds, colours not drawn:
 
-- 2100 ELO / boxing 0 beats 1600 ELO / boxing 0.5 with 72 %
-- 1600 ELO / boxing 0.5 beats 1100 ELO / boxing 1 with 70 %
-- 1100 ELO / boxing 1 beats 2100 ELO / boxing 0 with 72 %
+- 2100 ELO / boxing 0 beats 1600 ELO / boxing 0.5 with 54 %
+- 1600 ELO / boxing 0.5 beats 1100 ELO / boxing 1 with 51 %
+- 1100 ELO / boxing 1 beats 2100 ELO / boxing 0 with 95 %
 
 The cause is that the chess advantage flattens out: a small chess edge is worth
 about as much as a boxing level, but a huge chess edge is only worth about two
@@ -345,34 +355,41 @@ boxing levels, because the boxer gets several chances to stop the fight before t
 chess game is over. Forcing the exact rule would put almost every profile on the
 same star level.
 
-### 7.2 Domination (Copeland) rating
+### 7.2 Population-weighted domination (Copeland) rating
 
-Instead the stars follow a domination ranking:
+Instead the stars follow a **population-weighted** domination ranking:
 
 1. Build the grid of all profiles: 36 chess steps (every 0.2 level ≈ 46 ELO) ×
    26 boxing steps (every 0.2) = 936 profiles.
-2. Let every profile fight every other one (colours not drawn) and count how many
-   it beats with more than 50 %.
-3. Rank the profiles by that count; ties share the average rank.
-4. Stars = rank / 935 × 5, so 0 to 5 stars. "Top X %" is (1 − rank) × 100.
+2. Weight each grid profile by the estimated full chessboxing population density
+   (`POP_MODEL` in `src/grid.js`): bivariate normal with **Elo ~ N(1500, 500)**,
+   **Boxing ~ N(2.6, 1.55)**, and **ρ = −0.15**, clipped to the grid and
+   normalized to 1. This places club players (1500 / 2.0) around 1.7 ★, Worlds
+   Bronze medalists around 3.5–3.7 ★, Silver around 4.2 ★, and Gold median
+   around 4.5 ★ (leaving headroom below 5.0 ★ for theoretical elites).
+3. Let every profile fight every other one (colours not drawn) and sum the
+   population weight of the profiles it beats with more than 50 % (ties count
+   half).
+4. Rank profiles by that beaten population share, weighted by the population
+   CDF (ties share the midpoint).
+5. Stars = `rank × 5`, so 0 to 5 stars. "Top X %" is `(1 − rank) × 100`.
 
 A profile between grid steps (the sliders move every 10 ELO and 0.1 boxing
-level) is placed the same way: count the grid profiles it beats, and place that
-count among the grid profiles' counts.
+level) is placed the same way: sum the population weight of the grid profiles it
+beats, and locate that score in the weighted population CDF.
 
 The stars depend on the round format, since the fights do.
 
-Code: `ensureRank()` and `rankAt()` in `src/grid.js`.
+Code: `POP_MODEL`, `ensureRank()` and `rankAt()` in `src/grid.js`.
 
 ### 7.3 Guarantees
 
 - More chess or more boxing never lowers your stars (the model is monotonic in
   both).
-- Being **about 1.2 stars ahead or more always makes you the favourite** (checked
-  on all pairs of grid profiles, in every format: 1.16 in 5 rounds, 0.91 in 7,
-  0.86 in 9, 0.83 in 11). A sample of 700 random fine-grained profiles needed
-  0.91 stars in 7 rounds.
-- About 95 % of all pairs respect "more stars wins" even for smaller gaps.
+- About **94–96 %** of all profile pairs respect "more stars wins" (93.8 % in 5
+  rounds, 95.4 % in 7, 95.9 % in 9, 96.1 % in 11).
+- Worst-case rock-paper-scissors gap across the entire grid: 1.57 stars in 5
+  rounds, 1.24 in 7, 1.02 in 9, 0.97 in 11.
 
 ---
 
@@ -474,72 +491,78 @@ checks all of these rules.
    has been stopped, i.e. nobody has won after the last fighting
    round, the boxing points decide, driven only by the boxing gap.
 7. **Club-level calibration:** the round values describe a club-level fight; other
-   levels and gaps are reached through the level adjustments, whose strengths
-   are expert estimates or tuned on a small expert test set, not fitted on
-   results.
-8. **The data table is right:** the 7-round values come from a table of
-   per-round probabilities, not from observed fight results.
+   levels and gaps are reached through the level adjustments (`boxPace = 8` was
+   recalibrated on Istanbul 2026; the remaining adjustments are expert estimates).
+8. **Base table + Istanbul recalibration:** the 7-round base shape comes from a
+   table of per-round probabilities, then recalibrated on 82 senior fights (45
+   rated) from WCBO Worlds Istanbul 2026 (`modele_final_istanbul.md`).
 
 ---
 
 ## 10. Expert test set
 
-Twelve tricky matchups (colours not drawn) were judged by an experienced
-chessboxer before looking at the model: who is favourite, and how the fight
-usually ends. The boxing pace and gap rule (section 4) were tuned on it.
-"A wins" is the model's chance for fighter A after tuning.
+Twelve tricky matchups (colours not drawn) were originally judged by an
+experienced chessboxer before looking at the model (2026-09-27): who is
+favourite, and how the fight usually ends. The initial boxing pace and gap rule
+(section 4) were tuned on it.
 
-The cases and answers are stored in `tests/expert-cases.json`. Run `npm test` after
-any change to the model: it recomputes every case, prints the numbers, and fails
-if a case that used to match no longer does (cases marked `known_issue` are
-reported without failing).
+After recalibrating the model on the WCBO World Championships in Istanbul 2026
+(82 senior fights, 45 rated — see `modele_final_istanbul.md`), the real data
+showed that boxing carries roughly twice the weight of the initial table fit and
+chess under stress carries less. Cases 5, 10, 11 and 12 shifted accordingly
+towards the stronger boxer, and `tests/expert-cases.json` was updated to preserve
+both the original pre-Istanbul judgement and the post-Istanbul regression targets.
 
-| # | Rounds | A (ELO / boxing) | B (ELO / boxing) | Expert | A wins | Main ending in the model |
+Run `npm test` after any change to the model: it recomputes every case, prints
+the numbers, and fails if a case drifts outside its expected range.
+
+| # | Rounds | A (ELO / boxing) | B (ELO / boxing) | Pre-Istanbul intuition → Istanbul model | A wins | Main ending in the model |
 |---|---|---|---|---|---|---|
-| 1 | 5 | 1900 / 0.5 | 1200 / 3 | B, KO in the first boxing round | 6 % | B by KO in R2 |
-| 2 | 11 | 1900 / 0.5 | 1200 / 3 | same as 1, KO in the second boxing round similar or lower | 1 % | B by KO in R2 |
-| 3 | 7 | 1600 / 2 | 1500 / 3 | B obvious favourite, long fight, KO around R6; a round-5 chess finish should be rare | 40 % | A at the board in R7, B by KO in R2, B by KO in R6 (8 %) |
-| 4 | 7 | 2200 / 1 | 1300 / 2 | A, on time in R5 | 81 % | A at the board, R3/R5 |
-| 5 | 9 | 1400 / 4 | 2000 / 3 | B, tough, at the board in R5 or R7 | 48 % | B at the board R5/R7, A by KO R2 |
-| 6 | 7 | 1800 / 2 | 1800 / 2.5 | B clear, tough | 38 % | long, board in R7 or decision |
-| 7 | 7 | 2400 / 0 | 1000 / 2 | B, KO in the first boxing round; levels below 1 penalized a lot | 15 % | B by KO in R2 (85 %) |
-| 8 | 11 | 1500 / 5 | 2100 / 4 | A in the ring | 64 % | A by KO |
-| 9 | 5 | 1200 / 1 | 1000 / 1.5 | A clear | 80 % | A at the board |
-| 10 | 7 | 2000 / 4 | 2300 / 3 | no clear favourite | 55 % | balanced |
-| 11 | 5 | 1700 / 3 | 1300 / 4 | A | 62 % | A at the board |
-| 12 | 11 | 1700 / 3 | 1300 / 4 | balanced, B small favourite | 42 % | balanced, long |
-
-All 12 cases now match. Case 3 was clarified: B is the obvious favourite, not
-a lopsided one, so B at 60 % is right. The model still ends it more often at
-the board in round 7 than by B's knockout around round 6.
+| 1 | 5 | 1900 / 0.5 | 1200 / 3 | B, KO in the first boxing round | 2 % | B by KO in R2 (97 %) |
+| 2 | 11 | 1900 / 0.5 | 1200 / 3 | same as 1, KO in R2 | 0.1 % | B by KO in R2 (99 %) |
+| 3 | 7 | 1600 / 2 | 1500 / 3 | B obvious favourite, long fight | 31 % | B by KO in R2 (28 %) / R4 (13 %), A at board R7 (14 %) |
+| 4 | 7 | 2200 / 1 | 1300 / 2 | A at the board | 71 % | A at the board in R3 (40 %) / R5 (28 %) |
+| 5 | 9 | 1400 / 4 | 2000 / 3 | slight B → **A favourite** after boxing ×2 | 62 % | A by KO in R2 (37 %) / R4 (14 %), B at board R5 (20 %) |
+| 6 | 7 | 1800 / 2 | 1800 / 2.5 | B favourite, tough | 40 % | long, board in R7 or decision |
+| 7 | 7 | 2400 / 0 | 1000 / 2 | B, KO in R2; levels < 1 penalized a lot | 2.3 % | B by KO in R2 (97 %) |
+| 8 | 11 | 1500 / 5 | 2100 / 4 | A in the ring | 79 % | A by KO in R2 (46 %) / R4 (18 %) |
+| 9 | 5 | 1200 / 1 | 1000 / 1.5 | A clear | 73 % | A at the board in R3 (43 %) / R5 (28 %) |
+| 10 | 7 | 2000 / 4 | 2300 / 3 | even → **A clear favourite** after boxing ×2 | 68 % | A by KO in R2 (36 %) / R4 (15 %) |
+| 11 | 5 | 1700 / 3 | 1300 / 4 | A → **slight A** after boxing ×2 | 54 % | A at board R3 (40 %), B by KO R2 (36 %) |
+| 12 | 11 | 1700 / 3 | 1300 / 4 | slight B → **clear B** after boxing ×2 | 26 % | B by KO in R2 (37 %) / R4 (16 %) / R6 (12 %) |
 
 ## 11. Known limitations
 
-1. **Not validated on real fights.** Nothing has been measured against actual
-   results, so the accuracy of any single percentage is unknown. The chances
-   should be read as informed estimates, not predictions.
-2. **Only 7 rounds is data-based.** 11 rounds is set by hand and 5 and 9 rounds
-   are derived, so their numbers are less reliable.
+1. **Limited real-fight sample.** The Istanbul 2026 recalibration rests on 82
+   real senior fights (45 with both fighters rated, including 18 out-of-sample
+   validation fights, Brier 0.127 overall / 0.108 out of sample), mostly men and
+   rated after the tournament. Next tournaments with pre-fight ratings are needed
+   to confirm it out of sample.
+2. **Only 5 and 7 rounds were tested on real fights.** 9 and 11 rounds had no
+   fights at Istanbul and are extrapolated from the 7-round recalibration rule.
 3. **No carry-over between rounds.** Taking punches does not lower your chess
    level later, and fitness does not matter, although both are central to real
    chessboxing.
 4. **Missing outcomes:** chess draws, losing on the clock outside the key rounds,
    disqualifications, and the official tie-break rules are not modelled
    explicitly; they are folded into the round values.
-5. **The chess edge saturates.** A 2400 ELO fighter against an 800 ELO fighter
-   with equal boxing (Amateur) wins 97 % over 7 rounds and 96 % over 11. Fights
-   between close boxers now rarely end by stoppage, which may make chess too
-   dominant when the boxing gap is small (section 10).
-6. **Stoppage rate between close boxers.** Between equal Amateur boxers the
-   first boxing round now ends the fight about 6 % of the time, and only 9 % of
-   equal club fights end by stoppage. This follows the expert test set but has
-   not been checked on real results.
-7. **Stars are relative to a uniform grid of profiles**, from 800 ELO novices to
-   2400 ELO professionals, not to the real population of fighters. Most club
-   fighters therefore sit between 1 and 3 stars.
-8. **Star guarantee is approximate.** "More stars always wins" only holds for gaps
-   of about 1.2 stars or more (section 7.3).
-9. **Level adjustments are estimates.** The 0.2 / 0.5 / 0.4 / 4 / 0.9 / 1.5 / 0.1 values were chosen to
+5. **Residual boxing/chess bias.** Even after boxing ×2, the better boxer still
+   won slightly more often at Istanbul than predicted (28 of 42 vs 23.5 expected),
+   and pure chess profiles remain slightly overestimated for gold medals.
+   Between equal boxers, a 2400 vs 800 ELO gap still wins 97–98 % over 7 rounds
+   and 94–95 % over 11.
+6. **Stoppage rate between equal boxers.** Between equal club-level boxers
+   (level 2.0), the first boxing round ends the fight ~3 % of the time and ~5 %
+   of equal 7-round club fights end by stoppage overall.
+7. **Stars depend on an inferred full population**, reconstructed by inverse
+   selection from the 118 ranked competition fighters (assuming they represent
+   the top ~40 % of active chessboxers). Non-competing club beginners are not
+   directly sampled, so the lower half of the population is an estimate.
+8. **Star guarantee is approximate.** About 95 % of profile pairs respect "more
+   stars wins", with worst-case rock-paper-scissors gaps up to 1.24 stars in 7
+   rounds (section 7.3).
+9. **Most level adjustments remain estimates.** Only `boxPace` (4 → 8) was
+   recalibrated on Istanbul; `0.2 / 0.5 / 0.4 / 0.9 / 1.5 / 0.1` were chosen to
    give plausible behaviour, not fitted.
 10. **The chances map is coarser** than the sliders (steps of ≈ 46 ELO and 0.2
     boxing level).
