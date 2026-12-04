@@ -14,59 +14,97 @@ export const NY = boxLevels.length;
 export const CELL = 16;
 export const MARGIN = { top: 50, right: 34, bottom: 94, left: 178 };
 
+// Estimated full chessboxing population (clipped to the 800–2400 × 0–5 grid).
+// Tuned so ranked Worlds medalists land cleanly across the upper stars (Bronze
+// ~3.5–3.7 ★, Silver ~4.2 ★, Gold median ~4.5 ★, top champions ~4.7 ★) while
+// leaving headroom below 5.0 ★ and keeping club players (1500 / 2.0) around 1.7 ★.
+export const POP_MODEL = { eloMean: 1500, eloSd: 500, boxMean: 2.6, boxSd: 1.55, rho: -0.15 };
+
+const POP_WEIGHTS = (() => {
+  const N = NX * NY;
+  const w = new Float64Array(N);
+  const denom = 2 * (1 - POP_MODEL.rho * POP_MODEL.rho);
+  let sum = 0;
+  for (let j = 0; j < NY; j++) {
+    const zb = (boxLevels[j] - POP_MODEL.boxMean) / POP_MODEL.boxSd;
+    for (let i = 0; i < NX; i++) {
+      const elo = 800 + chessLevels[i] * (1600 / 7);
+      const ze = (elo - POP_MODEL.eloMean) / POP_MODEL.eloSd;
+      const v = Math.exp(-(ze * ze - 2 * POP_MODEL.rho * ze * zb + zb * zb) / denom);
+      w[j * NX + i] = v;
+      sum += v;
+    }
+  }
+  for (let k = 0; k < N; k++) w[k] /= sum;
+  return w;
+})();
+
 // Recomputed on format change.
-export function invalidateGrid() { _rank = null; _sortedBeats = null; }
+export function invalidateGrid() { _rank = null; _sortedBeats = null; _cumWeight = null; }
 
 export function rankOf(i, j)  {
   ensureRank();
   return _rank[j * NX + i];
 }
 
-// Domination (Copeland) rating: count how many profiles each profile beats
-// with > 50 % (colour not drawn yet), then rank profiles by that count (ties
-// share the average rank).
-// Being ahead by about 1.2 stars or more guarantees
-// > 50 % to win in every format. An exact rule for any gap is impossible: the
-// model has rock-paper-scissors cycles.
-let _rank = null, _sortedBeats = null;
+// Population-weighted domination (Copeland) rating: measure what fraction of
+// the estimated chessboxing population each profile beats with > 50 % (colour
+// not drawn yet), then place it at its weighted percentile among the population
+// (ties share the midpoint).
+let _rank = null, _sortedBeats = null, _cumWeight = null;
 function ensureRank() {
   if (_rank) return;
   const N = NX * NY;
-  const beats = new Float32Array(N);
+  const beats = new Float64Array(N);
   const lv = k => [chessLevels[k % NX], boxLevels[Math.floor(k / NX)]];
   for (let a = 0; a < N; a++) {
+    beats[a] += 0.5 * POP_WEIGHTS[a];
     const [c1, b1] = lv(a);
     for (let b = a + 1; b < N; b++) {
       const [c2, b2] = lv(b);
       const p = pWinNeutral(c1, b1, c2, b2);
-      if (p > 0.5) beats[a]++;
-      else if (p < 0.5) beats[b]++;
+      if (Math.abs(p - 0.5) <= 1e-12) {
+        beats[a] += 0.5 * POP_WEIGHTS[b];
+        beats[b] += 0.5 * POP_WEIGHTS[a];
+      } else if (p > 0.5) {
+        beats[a] += POP_WEIGHTS[b];
+      } else {
+        beats[b] += POP_WEIGHTS[a];
+      }
     }
   }
   const order = [...beats.keys()].sort((a, b) => beats[a] - beats[b]);
-  _sortedBeats = Float32Array.from(order, k => beats[k]);
+  _sortedBeats = Float64Array.from(order, k => beats[k]);
+  _cumWeight = new Float64Array(N + 1);
+  for (let k = 0; k < N; k++) _cumWeight[k + 1] = _cumWeight[k] + POP_WEIGHTS[order[k]];
   _rank = new Float32Array(N);
   for (let s = 0; s < N; ) {
     let e = s;
-    while (e + 1 < N && beats[order[e + 1]] === beats[order[s]]) e++;
-    const r = (s + e) / 2 / (N - 1);
+    while (e + 1 < N && Math.abs(beats[order[e + 1]] - beats[order[s]]) <= 1e-12) e++;
+    const r = (_cumWeight[s] + _cumWeight[e + 1]) / 2;
     for (let k = s; k <= e; k++) _rank[order[k]] = r;
     s = e + 1;
   }
 }
 export function starsOf(i, j) { return rankOf(i, j) * 5; }
 
-// Rank of any profile (not only grid steps): count the grid profiles it beats
-// with > 50 %, then place that count among the grid profiles' own counts.
+// Rank of any profile (not only grid steps): measure the population weight it
+// beats with > 50 %, then place that score at its population percentile.
 export function rankAt(c, b) {
   ensureRank();
-  let n = 0;
-  for (let j = 0; j < NY; j++)
-    for (let i = 0; i < NX; i++)
-      if (pWinNeutral(c, b, chessLevels[i], boxLevels[j]) > 0.5) n++;
-  const lo = lowerBound(_sortedBeats, n), hi = lowerBound(_sortedBeats, n + 1);
-  const pos = hi > lo ? (lo + hi - 1) / 2 : lo - 0.5;
-  return Math.max(0, Math.min(1, pos / (_sortedBeats.length - 1)));
+  let s = 0;
+  for (let j = 0; j < NY; j++) {
+    for (let i = 0; i < NX; i++) {
+      const p = pWinNeutral(c, b, chessLevels[i], boxLevels[j]);
+      const w = POP_WEIGHTS[j * NX + i];
+      if (Math.abs(p - 0.5) <= 1e-12) s += 0.5 * w;
+      else if (p > 0.5) s += w;
+    }
+  }
+  const eps = 1e-9;
+  const lo = lowerBound(_sortedBeats, s - eps);
+  const hi = lowerBound(_sortedBeats, s + eps);
+  return Math.max(0, Math.min(1, (_cumWeight[lo] + _cumWeight[hi]) / 2));
 }
 export const starsAt = (c, b) => rankAt(c, b) * 5;
 
