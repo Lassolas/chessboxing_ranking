@@ -16,9 +16,25 @@ The chess clock for bouts now lives in its own repository: [Lassolas/chessboxing
 
 See [docs/probability-model.md](docs/probability-model.md) for the fight model, the star rating, assumptions, limitations and future work.
 
+## Official weights, validation and export
+
+| Where | What |
+|---|---|
+| [model/weights.json](model/weights.json) | The official, versioned weights: the only place they are defined |
+| [model/README.md](model/README.md) | **How to change the weights** (version, changelog, validation) |
+| [model/CHANGELOG.md](model/CHANGELOG.md) | History of the weight versions and their scores |
+| [validation/](validation/) | Real fight results (one folder per event) and the generated [report](validation/report.md), fight by fight |
+| [export/chessboxing_model.js](export/chessboxing_model.js) | Self-contained copy of the model and stars for other projects |
+
 ## Checking the model
 
-Run `npm test` to check the model against the expert test set in `tests/expert-cases.json`.
+`npm test` runs the expert test set (`tests/expert-cases.json`), checks that the
+validation report matches the current weights and data, and that the export gives
+exactly the site's results. It also runs on GitHub on every push and before each
+deployment.
+
+- `npm run validate`: replay all real results with the current weights and rewrite `validation/report.md`.
+- `npm run export`: rebuild `export/chessboxing_model.js` from `model/weights.json`.
 
 ## How to launch the page
 
