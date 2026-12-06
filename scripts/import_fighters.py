@@ -91,6 +91,7 @@ def main(path):
             'box': box_level(e['box']),
             'weight': weight_label(e['weight'] or person.get('world')),
             'note': 'Evaluation ' + e['date'].strftime('%Y-%m-%d') if e['date'] else 'Evaluation',
+            'evaluated_at': e['date'].strftime('%Y-%m-%d %H:%M').removesuffix(' 00:00') if e['date'] else None,
         })
     fighters.sort(key=lambda f: f['name'].lower())
 
