@@ -76,7 +76,7 @@ def main(path):
         date = r[7] if isinstance(r[7], datetime) else None
         if fid in latest and latest[fid]['date'] and date and date < latest[fid]['date']:
             continue
-        latest[fid] = {'date': date, 'box': r[3], 'elo': r[9], 'weight': r[6], 'name': r[1]}
+        latest[fid] = {'date': date, 'box': r[3], 'elo': r[9], 'weight': r[6], 'name': r[1], 'by': str(r[8] or '').strip()}
 
     fighters, skipped = [], []
     for fid, e in latest.items():
@@ -91,6 +91,7 @@ def main(path):
             'box': box_level(e['box']),
             'weight': weight_label(e['weight'] or person.get('world')),
             'note': 'Evaluation ' + e['date'].strftime('%Y-%m-%d') if e['date'] else 'Evaluation',
+            'evaluated_by': e['by'] or None,
             'evaluated_at': e['date'].strftime('%Y-%m-%d %H:%M').removesuffix(' 00:00') if e['date'] else None,
         })
     fighters.sort(key=lambda f: f['name'].lower())
