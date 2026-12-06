@@ -7,10 +7,10 @@ import {
   buildStarSvg, setStars, setupSlider, pulse, miniStarsHTML, tooltipLineHTML, escapeHtml
 } from './ui.js';
 import { FIGHTERS as PUBLIC_FIGHTERS } from './fighters.js';
-// A local src/fighters.private.js (git-ignored, never deployed) replaces the
-// public list when it exists.
-const PRIVATE = Object.values(import.meta.glob('./fighters.private.js', { eager: true }))[0];
-const RAW_FIGHTERS = PRIVATE?.FIGHTERS ?? PUBLIC_FIGHTERS;
+// In `npm run dev`, vite.config.js puts the real evaluations here from
+// ../chessboxing_scores/data/manual_evaluations.json (private repo); builds get null.
+/* global __PRIVATE_FIGHTERS__ */
+const RAW_FIGHTERS = __PRIVATE_FIGHTERS__ ?? PUBLIC_FIGHTERS;
 import { narrate } from './commentary.js';
 
 // Fighters list entries give ELO; the model works in chess levels (0–7).

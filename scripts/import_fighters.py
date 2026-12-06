@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Builds src/fighters.private.js (git-ignored, local only) from the selection
-spreadsheet (.xlsx export).
+"""Builds the real evaluations file from the selection spreadsheet (.xlsx
+export): ../chessboxing_scores/data/manual_evaluations.json, in the private
+chessboxing_scores repo (the only evaluation file; never in this repo).
 
 Usage:
   python3 scripts/import_fighters.py path/to/SELECTION.xlsx
@@ -15,6 +16,7 @@ converted by straight lines between these anchor points (sheet -> app):
   0 -> 1,  1 -> 2,  2 -> 2.7,  3 -> 3.6,  4 -> 4.4,  5 -> 5
 Chess: the evaluated ELO, kept between 800 and 2400.
 """
+import json
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -24,7 +26,7 @@ import openpyxl
 BOX_ANCHORS = [(0, 1.0), (1, 2.0), (2, 2.7), (3, 3.6), (4, 4.4), (5, 5.0)]
 SKIP_EVALUATORS = {'test'}
 SRC = Path(__file__).resolve().parent.parent / 'src'
-OUT = SRC / 'fighters.private.js'
+OUT = SRC.parent.parent / 'chessboxing_scores' / 'data' / 'manual_evaluations.json'
 
 
 def box_level(score):
@@ -55,10 +57,6 @@ def weight_label(cat):
     age = '' if age.lower().startswith('adult') else age + ' '
     limit = 'Heavy' if limit.lower().startswith('lourd') else f'-{limit} kg'
     return f'{sex} {age}{limit}'
-
-
-def js_str(s):
-    return "'" + str(s).replace('\\', '\\\\').replace("'", "\\'") + "'"
 
 
 def main(path):
@@ -96,17 +94,10 @@ def main(path):
         })
     fighters.sort(key=lambda f: f['name'].lower())
 
-    lines = []
-    for f in fighters:
-        parts = [f"name: {js_str(f['name'])}", f"elo: {f['elo']}", f"box: {f['box']}"]
-        if f['weight']:
-            parts.append(f"weight: {js_str(f['weight'])}")
-        parts.append(f"note: {js_str(f['note'])}")
-        lines.append('  { ' + ', '.join(parts) + ' },')
-
-    template = OUT if OUT.exists() else SRC / 'fighters.js'
-    header = template.read_text().split('export const FIGHTERS')[0]
-    OUT.write_text(header + 'export const FIGHTERS = [\n' + '\n'.join(lines) + '\n];\n')
+    if not OUT.parent.exists():
+        sys.exit(f'{OUT.parent} not found: clone chessboxing_scores next to this repo')
+    fighters = [{k: v for k, v in f.items() if v} for f in fighters]
+    OUT.write_text(json.dumps(fighters, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     print(f'{len(fighters)} fighters written to {OUT}')
     if skipped:
         print(f'{len(skipped)} evaluations skipped (no name found): {", ".join(skipped)}')

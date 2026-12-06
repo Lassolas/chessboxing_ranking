@@ -1,6 +1,7 @@
 // PUBLIC fighters list: committed and deployed on the website.
-// Real evaluations go in src/fighters.private.js (git-ignored), which the app
-// uses instead of this file when it exists on your computer.
+// Real evaluations live only in the private chessboxing_scores repo
+// (data/manual_evaluations.json); `npm run dev` uses them instead of this file
+// when that repo is cloned next to this one. Builds always use this file.
 // The Fighters section stays hidden while the list is empty.
 //
 //   name:  display name

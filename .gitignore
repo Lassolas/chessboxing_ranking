@@ -9,7 +9,7 @@ assets/.DS_Store
 
 node_modules
 dist
-# Real fighter evaluations: local only, never pushed
+# Old location of the real evaluations (now in chessboxing_scores): never push
 src/fighters.private.js
 
 # Name <-> id tables of validation data: local only
