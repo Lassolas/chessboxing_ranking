@@ -32,7 +32,7 @@ poids ne doit être écrit en dur ailleurs.
 2. Ajouter l'entrée `## <version>` en haut de `model/CHANGELOG.md` :
    ce qui change, pourquoi, sur quelles données.
 3. `npm run validate` : rejoue tous les résultats réels, réécrit
-   `validation/report.md` et `validation/reference.json`, et affiche le Brier
+   `report.md` et `reference.json` (privés, dépôt chessboxing_scores), et affiche le Brier
    avant / après. Reporter ce score dans le CHANGELOG.
 4. `npm run export` : remet le fichier autonome à jour.
 5. `npm test`, puis commit et push. Les tests tournent aussi sur GitHub
@@ -42,7 +42,7 @@ poids ne doit être écrit en dur ailleurs.
 `npm test` échoue si :
 - les poids ont changé sans nouvelle `version` ;
 - la version n'a pas d'entrée dans `model/CHANGELOG.md` ;
-- `validation/report.md` ou `validation/reference.json` ne correspondent pas
+- `report.md` ou `reference.json` (privés) ne correspondent pas
   aux poids et aux données actuels (il faut relancer `npm run validate`) ;
 - le fichier autonome n'est plus synchronisé ou ne donne plus exactement les
   résultats du site ;

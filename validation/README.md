@@ -1,12 +1,17 @@
 # Résultats réels de validation
 
-Chaque sous-dossier est un tournoi. `npm run validate` rejoue chaque combat
+**Les données sont privées** (elles contiennent les évaluations des
+combattants) : elles sont dans le dépôt privé `chessboxing_scores`, dossier
+`validation/`, à cloner à côté de celui-ci (ou chemin dans
+`CBX_VALIDATION_DIR`). Sans elles, `npm test` saute la validation (cas de la CI).
+
+Chaque sous-dossier de ce dossier privé est un tournoi. `npm run validate` rejoue chaque combat
 avec les poids officiels (`model/weights.json`) et écrit :
 
-- `validation/report.md` : scores (Brier, log-loss, favoris, calibration, fins
+- `report.md` : scores (Brier, log-loss, favoris, calibration, fins
   de combat) et **explication combat par combat** (pourquoi le favori, fin la
   plus probable, résultat réel, surprises) ;
-- `validation/reference.json` : les mêmes scores en machine, avec la version et
+- `reference.json` : les mêmes scores en machine, avec la version et
   l'empreinte des poids. `npm test` vérifie qu'ils sont à jour.
 
 Seuls les combats où les deux combattants ont un Elo **et** un niveau de boxe
@@ -15,7 +20,7 @@ non tirées.
 
 ## Ajouter un tournoi
 
-Créer `validation/<annee>-<tournoi>/` avec deux fichiers CSV (séparateur
+Créer `chessboxing_scores/validation/<annee>-<tournoi>/` avec deux fichiers CSV (séparateur
 virgule, pas de virgule dans les champs) :
 
 **`fighters.csv`**

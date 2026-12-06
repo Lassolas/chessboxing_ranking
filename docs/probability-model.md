@@ -174,7 +174,7 @@ The official values are in `model/weights.json` (`formats`: one
 `[type, a, k]` per round, the last one being the boxing decision, plus the
 early-stoppage threshold `minExpectedRounds`). They are not copied here so this
 page can never disagree with the site. Their history is in
-`model/CHANGELOG.md`, and their score on real fights in `validation/report.md`.
+`model/CHANGELOG.md`, and their score on real fights in `report.md` of the private validation data (chessboxing_scores repo).
 
 ---
 

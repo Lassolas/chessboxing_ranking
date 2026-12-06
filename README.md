@@ -23,7 +23,7 @@ See [docs/probability-model.md](docs/probability-model.md) for the fight model, 
 | [model/weights.json](model/weights.json) | The official, versioned weights: the only place they are defined |
 | [model/README.md](model/README.md) | **How to change the weights** (version, changelog, validation) |
 | [model/CHANGELOG.md](model/CHANGELOG.md) | History of the weight versions and their scores |
-| [validation/](validation/) | Real fight results (one folder per event) and the generated [report](validation/report.md), fight by fight |
+| [validation/](validation/) | How the model is validated on real fights; the data and the report are private (chessboxing_scores repo) |
 | [export/chessboxing_model.js](export/chessboxing_model.js) | Self-contained copy of the model and stars for other projects |
 
 ## Checking the model
@@ -33,7 +33,7 @@ validation report matches the current weights and data, and that the export give
 exactly the site's results. It also runs on GitHub on every push and before each
 deployment.
 
-- `npm run validate`: replay all real results with the current weights and rewrite `validation/report.md`.
+- `npm run validate`: replay all real results with the current weights and rewrite `report.md` of the private validation data (chessboxing_scores repo).
 - `npm run export`: rebuild `export/chessboxing_model.js` from `model/weights.json`.
 
 ## How to launch the page

@@ -1,20 +1,35 @@
 // Validation of the official weights against real results.
 //
-//   npm run validate          recompute every event in validation/*/ and write
-//                             validation/report.md + validation/reference.json
+//   npm run validate          recompute every event in the private data folder
+//                             and write its report.md + reference.json
 //   npm run validate -- --check   (used by npm test) recompute and fail if the
 //                             weights, the report or the reference disagree.
 //
-// An event is a folder validation/<event>/ with fights.csv and fighters.csv
+// The data is private (it holds fighter evaluations): it lives in the private
+// chessboxing_scores repo next to this one, ../chessboxing_scores/validation/,
+// or in $CBX_VALIDATION_DIR. Without it, --check skips (as in CI) and the
+// report and reference are not written.
+//
+// An event is a folder <data>/<event>/ with fights.csv and fighters.csv
 // (format: validation/README.md). Only fights where both fighters are rated
 // count in the scores. Colours are not known, so every fight uses side = 0.
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { setActiveConfig, getMatchupProbs, getActiveConfig, levelOfElo, MODEL_VERSION } from '../src/model.js';
 
 const root = new URL('../', import.meta.url);
 const read = p => readFileSync(new URL(p, root), 'utf8');
 const CHECK = process.argv.includes('--check');
+const DATA = process.env.CBX_VALIDATION_DIR
+  ? pathToFileURL(process.env.CBX_VALIDATION_DIR.replace(/\/?$/, '/'))
+  : new URL('../chessboxing_scores/validation/', root);
+if (!existsSync(DATA)) {
+  const msg = `validation data not found (${decodeURIComponent(DATA.pathname)}): it is private, in the chessboxing_scores repo`;
+  if (CHECK) { console.log(`validation: skipped, ${msg}`); process.exit(0); }
+  console.error(`validation: not written, ${msg}`); process.exit(1);
+}
+const readData = p => readFileSync(new URL(p, DATA), 'utf8');
 
 // ── Weights fingerprint ────────────────────────────────────────────────────
 const weights = JSON.parse(read('model/weights.json'));
@@ -28,8 +43,8 @@ function parseCsv(text) {
   return rows.map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()])));
 }
 
-const events = readdirSync(new URL('validation/', root), { withFileTypes: true })
-  .filter(d => d.isDirectory() && existsSync(new URL(`validation/${d.name}/fights.csv`, root)))
+const events = readdirSync(DATA, { withFileTypes: true })
+  .filter(d => d.isDirectory() && existsSync(new URL(`${d.name}/fights.csv`, DATA)))
   .map(d => d.name).sort();
 
 const pct = x => `${(100 * x).toFixed(0)} %`;
@@ -59,8 +74,8 @@ function analyseFight(f, A, B) {
 }
 
 function analyseEvent(name) {
-  const fighters = new Map(parseCsv(read(`validation/${name}/fighters.csv`)).map(x => [x.fighter_id, x]));
-  const fights = parseCsv(read(`validation/${name}/fights.csv`));
+  const fighters = new Map(parseCsv(readData(`${name}/fighters.csv`)).map(x => [x.fighter_id, x]));
+  const fights = parseCsv(readData(`${name}/fights.csv`));
   const rated = [];
   for (const f of fights) {
     const A = fighters.get(f.a), B = fighters.get(f.b);
@@ -201,8 +216,8 @@ Le modèle du site (\`src/model.js\`) est rejoué sur chaque résultat réel de 
 ${results.map(eventSection).join('\n')}`;
 
 // ── Write or check ─────────────────────────────────────────────────────────
-const refUrl = new URL('validation/reference.json', root);
-const repUrl = new URL('validation/report.md', root);
+const refUrl = new URL('reference.json', DATA);
+const repUrl = new URL('report.md', DATA);
 const old = existsSync(refUrl) ? JSON.parse(readFileSync(refUrl, 'utf8')) : null;
 const changelog = read('model/CHANGELOG.md');
 const errors = [];
@@ -212,14 +227,14 @@ if (old && old.weightsHash !== weightsHash && old.version === weights.version)
   errors.push(`the weights changed but the version is still ${weights.version}: give model/weights.json a new "version"`);
 
 if (CHECK) {
-  if (!old) errors.push('validation/reference.json is missing: run `npm run validate`');
+  if (!old) errors.push('reference.json is missing: run `npm run validate`');
   else {
     if (old.version !== weights.version || old.weightsHash !== weightsHash)
-      errors.push(`validation/reference.json was made for ${old.version} (${old.weightsHash}), weights are ${weights.version} (${weightsHash}): run \`npm run validate\``);
+      errors.push(`reference.json was made for ${old.version} (${old.weightsHash}), weights are ${weights.version} (${weightsHash}): run \`npm run validate\``);
     else if (JSON.stringify(old) !== JSON.stringify(reference))
       errors.push('validation results changed (new data?): run `npm run validate` and commit the report');
   }
-  if (!existsSync(repUrl) || readFileSync(repUrl, 'utf8') !== report) errors.push('validation/report.md is out of date: run `npm run validate`');
+  if (!existsSync(repUrl) || readFileSync(repUrl, 'utf8') !== report) errors.push('report.md is out of date: run `npm run validate`');
   if (errors.length) { console.error('validation: FAIL\n  - ' + errors.join('\n  - ')); process.exit(1); }
   const summary = results.map(r => `${r.name} Brier ${f3(r.metrics.brier)} on ${r.metrics.rated} rated fights`).join(', ');
   console.log(`validation: ok, weights ${weights.version} (${weightsHash}); ${summary}`);
@@ -231,5 +246,5 @@ if (CHECK) {
     const was = old?.events?.[r.name];
     console.log(`${r.name}: Brier ${f3(r.metrics.brier)}${was ? ` (before ${f3(was.brier)})` : ''}, log-loss ${f3(r.metrics.logLoss)}, favourite ${r.metrics.favouriteWins.won}/${r.metrics.rated}`);
   }
-  console.log('validation/report.md and validation/reference.json written.');
+  console.log(`report.md and reference.json written in ${decodeURIComponent(DATA.pathname)}`);
 }

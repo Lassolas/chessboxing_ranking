@@ -2,7 +2,7 @@
 
 Une entrée par version de `model/weights.json`, la plus récente en haut. Chaque
 entrée dit ce qui change, pourquoi, et le score sur les résultats réels
-(`validation/report.md`, Brier : plus bas = mieux, pile ou face = 0,250).
+(`report.md` de validation, privé (dépôt chessboxing_scores), Brier : plus bas = mieux, pile ou face = 0,250).
 `npm test` échoue si la version de `model/weights.json` n'a pas d'entrée ici.
 
 ## 2026.12-istanbul
